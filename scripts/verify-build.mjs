@@ -21,7 +21,7 @@ const requiredStableFiles = [
   'fonts.css', 'fonts/instrument-sans-latin-400-normal.woff2', 'fonts/newsreader-latin-400-normal.woff2', 'fonts/ibm-plex-mono-latin-400-normal.woff2',
   'third-party/@fontsource/newsreader/LICENSE',
   'assets/chatgpt-logo-white.svg',
-  'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png',
+  'icons/escrita-ia-logo-16.png', 'icons/escrita-ia-logo-32.png', 'icons/escrita-ia-logo-48.png', 'icons/escrita-ia-logo-128.png', 'icons/escrita-ia-logo-compact.svg',
   'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
   'docs/INSTALL.md', 'docs/GOOGLE_DOCS_MANUAL_TESTS.md', 'docs/GOOGLE_DOCS_SETUP.md', 'docs/PRIVACY_SECURITY.md',
   'third-party/@mozilla/readability/LICENSE.md', 'third-party/diff/LICENSE', 'third-party/pdfjs-dist/LICENSE'

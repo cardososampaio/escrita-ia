@@ -43,11 +43,12 @@ svg { flex: none; }
 [hidden] { display: none !important; }
 
 /* Acionador flutuante */
-.launcher { position: fixed; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 11px;
+.launcher { position: fixed; pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 15px 0 7px;
   border-radius: 999px; background: var(--ei-accent); color: var(--ei-on-accent); font-weight: 600; font-size: 13px;
   box-shadow: var(--ei-shadow-primary), 0 8px 22px -8px rgba(30,40,70,.45); transition: background var(--ei-fast) var(--ei-ease), transform var(--ei-fast) var(--ei-ease); }
 .launcher:hover { background: var(--ei-accent-hover); }
 .launcher:active { transform: translateY(1px); background: var(--ei-accent-press); }
+.launcher-logo { border-radius: 6px; flex: none; }
 .launcher.idle { background: var(--ei-surface); color: var(--ei-accent-ink); box-shadow: var(--ei-shadow-raised), 0 8px 22px -12px rgba(50,36,16,.35); }
 
 /* Painel */
@@ -56,8 +57,8 @@ svg { flex: none; }
   border-radius: var(--ei-r-panel); box-shadow: var(--ei-shadow-panel); animation: ei-in var(--ei-slow) var(--ei-ease); }
 @keyframes ei-in { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
 .head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ei-line-soft); }
-.logo { width: 32px; height: 32px; border-radius: var(--ei-r-icon); background: var(--ei-accent); color: var(--ei-on-accent);
-  display: grid; place-items: center; box-shadow: var(--ei-shadow-primary); }
+.logo { width: 34px; height: 34px; display: grid; place-items: center; flex: none; }
+.logo svg { display: block; border-radius: 9px; }
 .brand { margin: 0; font: 500 22px/1 var(--ei-font-read); letter-spacing: -.01em; color: var(--ei-ink); flex: 1; }
 .provider { display: inline-flex; align-items: center; gap: 7px; max-width: 230px; height: 32px; padding: 0 10px; border-radius: 999px;
   background: var(--ei-surface); border: 1px solid var(--ei-line); color: var(--ei-ink-2); font-size: 13px; }

@@ -5,6 +5,7 @@ import { composeInsertBelow, countWords, extractTagged, matchEdgeWhitespace, vis
 import { copyText } from './clipboard.js';
 import { fetchCustomPrompts, fetchProviderSummary, startGeneration } from './generation.js';
 import { icon, type IconName } from './icons.js';
+import { logoElement } from './logo.js';
 import { placeNear, type UiRoot } from './root.js';
 
 export interface ApplyFeedback {
@@ -122,7 +123,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Assistente de escrita');
 
-  const logo = el(doc, 'div', { className: 'logo' }, icon(doc, 'penNib', 17));
+  const logo = el(doc, 'div', { className: 'logo' }, logoElement(doc, 34));
   const brand = el(doc, 'h2', { className: 'brand', textContent: 'Escrita IA' });
   const providerDot = el(doc, 'span', { className: 'dot' });
   const providerName = el(doc, 'span', { className: 'name', textContent: 'Provedor' });
@@ -271,7 +272,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     tiles.replaceChildren();
     const list = mode === 'revisar' ? reviseRecipes : analyzeRecipes;
     list.forEach((recipe, index) => {
-      const meta = TILE_UI[recipe.id] ?? { title: recipe.label, sub: recipe.description, icon: 'sparkle' as IconName };
+      const meta = TILE_UI[recipe.id] ?? { title: recipe.label, sub: recipe.description, icon: 'pen' as IconName };
       const tile = el(doc, 'button', { type: 'button', className: 'tile', title: recipe.description },
         el(doc, 'span', { className: 'tile-icon' }, icon(doc, meta.icon, 18)),
         el(doc, 'span', { className: 'tile-text' }, el(doc, 'span', { className: 'tile-title', textContent: meta.title }), el(doc, 'span', { className: 'tile-sub', textContent: meta.sub })));
@@ -283,7 +284,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     chips.replaceChildren();
     const mineList = customPrompts.filter((prompt) => (prompt.mode === 'analysis') === (mode === 'analisar'));
     for (const prompt of mineList) {
-      const chip = el(doc, 'button', { type: 'button', className: 'chip', title: prompt.instruction }, icon(doc, 'sparkle', 14), prompt.label);
+      const chip = el(doc, 'button', { type: 'button', className: 'chip', title: prompt.instruction }, icon(doc, 'pen', 14), prompt.label);
       chip.addEventListener('click', () => generate(prompt.mode === 'analysis' ? 'custom-analysis' : 'custom', prompt.label, { instruction: prompt.instruction }));
       chips.append(chip);
     }

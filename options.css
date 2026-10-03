@@ -50,3 +50,5 @@ a { color: var(--accent); }
 .welcome::backdrop { background: rgba(20, 16, 10, .45); }
 .welcome h2 { font-size: 19px; margin: 10px 0 6px; }
 .welcome-logo { background: #000; border-radius: 50%; padding: 6px; box-sizing: content-box; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand img { border-radius: 11px; }
