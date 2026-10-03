@@ -7,6 +7,7 @@ import { parseGoogleDocumentId, type GoogleDocsRange } from './editors/google-do
 import { extractPageContent, extractVisibleYouTubeTranscript } from './extractors/content.js';
 import { openAssistant, type ApplyFeedback, type AssistantHandle, type EditSession } from './ui/assistant.js';
 import { createLauncher } from './ui/launcher.js';
+import { anchorFromDrag, type LineAnchor } from './ui/placement.js';
 import { createUiRoot } from './ui/root.js';
 
 const CONTENT_SCRIPT_GUARD = '__academicWritingAssistantLoaded';
@@ -91,13 +92,28 @@ function initialize(): void {
   // ---------- Google Docs ----------
   const docsAdapter = onDocs ? new GoogleDocsAdapter(document, (event) => ui.isOwnEvent(event)) : null;
   let lastPointer: DOMRect | null = null;
+  let pointerDown: { x: number; y: number } | null = null;
+  let dragAnchor: LineAnchor | null = null;
   if (onDocs) {
-    document.addEventListener('mouseup', (event) => {
-      if (!ui.isOwnEvent(event)) lastPointer = new DOMRect(event.clientX, event.clientY + 14, 0, 0);
+    document.addEventListener('mousedown', (event) => {
+      if (!ui.isOwnEvent(event)) pointerDown = { x: event.clientX, y: event.clientY };
     }, true);
-    document.addEventListener('scroll', () => { lastPointer = null; }, { capture: true, passive: true });
+    document.addEventListener('mouseup', (event) => {
+      if (ui.isOwnEvent(event)) return;
+      lastPointer = new DOMRect(event.clientX, event.clientY + 14, 0, 0);
+      const caret = findDocsAnchorRect(document);
+      dragAnchor = anchorFromDrag(pointerDown ?? { x: event.clientX, y: event.clientY }, { x: event.clientX, y: event.clientY }, caret?.height && caret.height > 8 ? caret.height + 4 : 22);
+    }, true);
+    document.addEventListener('keydown', () => { dragAnchor = null; }, true);
+    document.addEventListener('scroll', () => { lastPointer = null; dragAnchor = null; }, { capture: true, passive: true });
   }
   const docsAnchor = (): DOMRect | null => findDocsAnchorRect(document) ?? lastPointer;
+  /** Linha de referência para o ícone: início do arraste do mouse ou, pelo teclado, o cursor. */
+  const launcherAnchor = (): LineAnchor | null => {
+    if (dragAnchor) return dragAnchor;
+    const caret = findDocsAnchorRect(document);
+    return caret ? { x: caret.left, lineTop: caret.top, lineBottom: caret.bottom } : null;
+  };
 
   const applyThroughDocsApi = async (capture: DocsCapture, text: string): Promise<ApplyFeedback> => {
     const documentId = parseGoogleDocumentId(location.href);
@@ -183,7 +199,7 @@ function initialize(): void {
     }
     if (onDocs) {
       const capture = docsAdapter?.currentCapture();
-      if (capture) launcher.show({ label: 'Revisar com IA', rect: docsAnchor(), title: 'Revisar a seleção com IA (Ctrl+Shift+Y)' });
+      if (capture) launcher.show({ label: 'Revisar com IA', rect: docsAnchor(), above: launcherAnchor(), title: 'Revisar a seleção com IA (Ctrl+Shift+Y)' });
       else launcher.show({ label: 'Escrita IA', rect: null, idle: true, title: 'Selecione um trecho do documento para revisar com IA' });
       return;
     }
