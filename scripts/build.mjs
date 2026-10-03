@@ -1,0 +1,83 @@
+import { build } from 'esbuild';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = resolve(root, 'dist');
+await rm(dist, { recursive: true, force: true });
+await mkdir(dist, { recursive: true });
+
+await build({
+  absWorkingDir: root,
+  entryPoints: {
+    background: 'src/background.ts',
+    content: 'src/content.ts',
+    popup: 'src/popup.ts',
+    panel: 'src/panel.ts',
+    options: 'src/options.ts'
+  },
+  outdir: dist,
+  bundle: true,
+  platform: 'browser',
+  target: ['chrome125'],
+  format: 'iife',
+  sourcemap: true,
+  legalComments: 'external',
+  logLevel: 'info'
+});
+
+for (const file of ['manifest.json', 'popup.html', 'popup.css', 'panel.html', 'panel.css', 'options.html', 'options.css', 'LICENSE', 'README.md', 'THIRD_PARTY_REVIEW.md', 'THIRD_PARTY_NOTICES.md']) {
+  await cp(resolve(root, file), resolve(dist, file));
+}
+for (const file of ['docs/INSTALL.md', 'docs/GOOGLE_DOCS_SPIKE.md', 'docs/GOOGLE_DOCS_SETUP.md', 'docs/PRIVACY_SECURITY.md']) {
+  const target = resolve(dist, file);
+  await mkdir(dirname(target), { recursive: true });
+  await cp(resolve(root, file), target);
+}
+
+const thirdPartyLicenses = [
+  '@mozilla/readability/LICENSE.md',
+  'diff/LICENSE',
+  'pdfjs-dist/LICENSE',
+  'pdfjs-dist/cmaps/LICENSE',
+  'pdfjs-dist/iccs/LICENSE',
+  'pdfjs-dist/standard_fonts/LICENSE_FOXIT',
+  'pdfjs-dist/standard_fonts/LICENSE_LIBERATION',
+  'pdfjs-dist/wasm/LICENSE_JBIG2',
+  'pdfjs-dist/wasm/LICENSE_OPENJPEG',
+  'pdfjs-dist/wasm/LICENSE_QCMS',
+  'pdfjs-dist/wasm/LICENSE_PDFJS_JBIG2',
+  'pdfjs-dist/wasm/LICENSE_PDFJS_OPENJPEG',
+  'pdfjs-dist/wasm/LICENSE_PDFJS_QCMS'
+];
+for (const file of thirdPartyLicenses) {
+  const source = resolve(root, 'node_modules', file);
+  const target = resolve(dist, 'third-party', file);
+  await mkdir(dirname(target), { recursive: true });
+  await cp(source, target);
+}
+
+const pdfWorker = resolve(root, 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs');
+const workerOut = resolve(dist, 'assets/pdf.worker.min.mjs');
+await mkdir(dirname(workerOut), { recursive: true });
+await cp(pdfWorker, workerOut);
+await cp(
+  resolve(root, 'node_modules/pdfjs-dist/standard_fonts'),
+  resolve(dist, 'assets/standard_fonts'),
+  { recursive: true }
+);
+
+const manifest = JSON.parse(await readFile(resolve(dist, 'manifest.json'), 'utf8'));
+const googleOAuthClientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim();
+if (googleOAuthClientId) {
+  if (!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleOAuthClientId)) {
+    throw new Error('GOOGLE_OAUTH_CLIENT_ID não parece um Client ID do Google OAuth.');
+  }
+  if (!manifest.permissions?.includes('identity')) throw new Error('A permissão identity é necessária para habilitar a integração Docs.');
+  manifest.oauth2 = { client_id: googleOAuthClientId, scopes: ['https://www.googleapis.com/auth/documents'] };
+}
+if (!manifest.version || !manifest.name) throw new Error('Manifesto incompleto: name/version são obrigatórios.');
+if (manifest.minimum_chrome_version !== '125') throw new Error('A versão mínima precisa permanecer alinhada ao PDF.js legacy (Chrome 125+).');
+await writeFile(resolve(dist, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+console.log(`Build concluído: ${dist}${googleOAuthClientId ? ' (Google Docs OAuth configurado)' : ' (Google Docs API indisponível sem GOOGLE_OAUTH_CLIENT_ID)'}`);

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Configurações — Escrita Acadêmica</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <h1>Configurações do provedor</h1>
+    <p class="lead">A recipe acadêmica não depende do provedor. Ollama e endpoints compatíveis com OpenAI são suportados. O plano ChatGPT por autenticação oficial não está incluído nesta versão: exige uma etapa de autenticação/companion ainda não validada.</p>
+    <form id="settings">
+      <label for="provider">Provedor</label>
+      <select id="provider">
+        <option value="ollama">Ollama (API nativa)</option>
+        <option value="openai-compatible">OpenAI-compatible (inclui API da OpenAI)</option>
+        <option value="fake">Demonstração (sem IA; apenas teste da interface)</option>
+      </select>
+      <div id="network-fields">
+        <label for="base-url">URL base</label>
+        <input id="base-url" type="url" required>
+        <label for="model">Modelo</label>
+        <input id="model" type="text" required placeholder="ID exato do modelo no provedor">
+      </div>
+      <div id="key-fields">
+        <label for="api-key">Chave de API (opcional, para endpoint que exija chave)</label>
+        <input id="api-key" type="password" autocomplete="new-password" placeholder="A chave não será exibida novamente">
+        <p id="key-state" class="hint"></p>
+        <button id="clear-key" class="quiet" type="button">Remover chave desta sessão</button>
+      </div>
+      <button class="quiet" id="test-provider" type="button">Testar conexão (sem enviar texto)</button>
+      <p id="test-status" class="status" role="status" aria-live="polite"></p>
+      <button class="primary" type="submit">Salvar e autorizar o endpoint</button>
+      <p id="status" role="status" class="status"></p>
+    </form>
+    <aside><strong>Privacidade:</strong> o texto só é enviado quando você aciona uma tarefa. O endpoint recebe o trecho selecionado ou o conteúdo que você importar. A chave fica em <code>chrome.storage.session</code> e é removida ao encerrar a sessão do navegador; esta extensão não a grava em <code>storage.local</code>.</aside>
+    <section class="docs-setup" aria-labelledby="docs-heading">
+      <h2 id="docs-heading">Integração com Google Docs</h2>
+      <p>Para substituir uma seleção no documento: copie o trecho no Docs, cole na extensão, confira a correspondência e a diferença, e confirme a aplicação. A extensão recusa ocorrências repetidas e documentos alterados depois da captura. A seleção ativa não é lida automaticamente; o fluxo ainda não foi validado ao vivo, então teste apenas em documento descartável.</p>
+      <p>É necessário habilitar Google Docs API e configurar um OAuth Client ID nesta build. A autorização pede acesso de leitura e edição a documentos Google; a extensão só chama a API quando você inicia captura ou aplicação.</p>
+      <button id="docs-connect" class="quiet" type="button">Conectar conta Google</button>
+      <p id="docs-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

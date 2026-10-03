@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Espaço de leitura — Escrita Acadêmica</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <main class="workspace">
+    <header><div><p class="eyebrow">ASSISTENTE DE PESQUISA</p><h1>Espaço de leitura</h1></div><button id="options" class="quiet" type="button">Provedor</button></header>
+    <p id="status" class="status" role="status">Extraia uma página, transcrição ou PDF para começar.</p>
+    <section class="card">
+      <h2>Importar conteúdo</h2>
+      <div class="button-row"><button id="extract-page" type="button">Extrair página atual</button><button id="extract-youtube" type="button">Ler transcrição visível do YouTube</button></div>
+      <label class="file-label" for="pdf-file">Ou selecione um PDF local</label>
+      <input id="pdf-file" type="file" accept="application/pdf,.pdf">
+      <label for="source-title">Título / origem</label>
+      <input id="source-title" type="text" placeholder="Título do conteúdo">
+      <label for="source-text">Texto extraído (editável)</label>
+      <textarea id="source-text" rows="12" placeholder="O texto extraído aparecerá aqui. Revise antes de enviar ao provedor."></textarea>
+      <p id="source-warning" class="hint"></p>
+    </section>
+    <section class="card">
+      <h2>Processar</h2>
+      <label for="recipe">Ação acadêmica</label>
+      <select id="recipe">
+        <option value="summarize">Resumir conteúdo</option>
+        <option value="proofread-pt">Corrigir gramática</option>
+        <option value="clarity-pt">Melhorar clareza</option>
+        <option value="translate-en">Traduzir para inglês acadêmico</option>
+      </select>
+      <button id="generate" class="primary" type="button">Gerar resposta para revisão</button>
+      <label for="result">Resultado (não altera a fonte)</label>
+      <textarea id="result" rows="10" placeholder="A resposta aparecerá aqui para sua revisão."></textarea>
+      <button id="copy-result" type="button" disabled>Copiar resultado</button>
+    </section>
+    <footer>O texto só é enviado ao provedor após você clicar em “Gerar resposta”. Não há envio automático.</footer>
+  </main>
+  <script src="panel.js"></script>
+</body>
+</html>

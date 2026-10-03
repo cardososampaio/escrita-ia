@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Escrita Acadêmica",
+  "short_name": "Escrita IA",
+  "version": "0.1.0",
+  "description": "Leitura e revisão acadêmica com revisão humana antes de aplicar alterações.",
+  "minimum_chrome_version": "125",
+  "permissions": ["activeTab", "scripting", "storage", "sidePanel", "identity"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Escrita Acadêmica",
+    "default_popup": "popup.html"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

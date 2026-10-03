@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Fixture editor</title></head>
+<body>
+  <main>
+    <h1>Fixture de edição</h1>
+    <textarea id="draft">A [original] Z</textarea>
+  </main>
+  <script>
+    const field = document.querySelector('#draft');
+    field.focus();
+    field.setSelectionRange(3, 11);
+    field.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  </script>
+</body>
+</html>
