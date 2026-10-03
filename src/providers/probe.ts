@@ -17,6 +17,8 @@ function endpoint(base: string, suffix: string): string {
   return url.toString();
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
 type ProbeKind = 'ollama' | 'openai-compatible' | 'anthropic';
 
 export function listModelIds(payload: unknown, provider: ProbeKind): string[] | null {
@@ -47,6 +49,7 @@ export async function probeProvider(config: ProviderConfig, fetcher: Fetcher = f
     provider = 'ollama';
     const apiBase = base.endsWith('/api') ? base : `${base}/api`;
     url = endpoint(apiBase, '/tags');
+    if (config.apiKey?.trim()) headers.authorization = `Bearer ${config.apiKey.trim()}`;
   } else if (config.type === 'anthropic') {
     provider = 'anthropic';
     const versionBase = base.endsWith('/v1') ? base : `${base}/v1`;
@@ -72,7 +75,7 @@ export async function probeProvider(config: ProviderConfig, fetcher: Fetcher = f
   }
   if (!response.ok) {
     try { await response.body?.cancel(); } catch { /* Suppress provider response details. */ }
-    if (provider === 'ollama' && response.status === 403) {
+    if (provider === 'ollama' && response.status === 403 && LOCAL_HOSTS.has(new URL(url).hostname)) {
       throw new Error('Ollama recusou a origem da extensão (HTTP 403). Inicie o Ollama com OLLAMA_ORIGINS=chrome-extension://* e tente novamente.');
     }
     if (response.status === 401 || response.status === 403) {

@@ -80,6 +80,21 @@ describe('provider adapters', () => {
     await expect(generateText(config, messages, { fetcher })).rejects.toThrow(/message_stop/);
   });
 
+  it('authenticates Ollama Cloud with a bearer key on the native chat API', async () => {
+    const config: ProviderConfig = { type: 'ollama', baseUrl: 'https://ollama.com', model: 'gpt-oss:120b', apiKey: 'ollama-key' };
+    const payload = '{"message":{"content":"ok"},"done":true}\n';
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(payload, { status: 200 }));
+    await expect(generateText(config, messages, { fetcher })).resolves.toBe('ok');
+    expect(fetcher.mock.calls[0]?.[0]).toBe('https://ollama.com/api/chat');
+    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ollama-key');
+  });
+
+  it('does not send an authorization header to a local Ollama without key', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"message":{"content":"ok"},"done":true}\n', { status: 200 }));
+    await generateText({ type: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'm' }, messages, { fetcher });
+    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('authorization')).toBeNull();
+  });
+
   it('rejects remote HTTP provider URLs before making a request', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: 'unexpected' } }] }), { status: 200, headers: { 'content-type': 'application/json' } }));
     const config: ProviderConfig = { type: 'openai-compatible', baseUrl: 'http://api.example.test/v1', model: 'test-model' };

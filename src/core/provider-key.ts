@@ -11,12 +11,17 @@ export function providerUsesKey(type: string): boolean {
   return KEY_PROVIDERS.has(type);
 }
 
+/** Ollama aceita chave opcional (Ollama Cloud); os demais tipos de chave seguem KEY_PROVIDERS. */
+export function providerAcceptsKey(type: string): boolean {
+  return KEY_PROVIDERS.has(type) || type === 'ollama';
+}
+
 export function decideApiKeyAction(
   previous: ProviderCredentialConfig | undefined,
   next: ProviderCredentialConfig,
   enteredKey: string
 ): ApiKeyAction {
-  if (!providerUsesKey(next.type)) return 'remove';
+  if (!providerAcceptsKey(next.type)) return 'remove';
   if (enteredKey.trim()) return 'replace';
   if (previous?.type === next.type && previous.baseUrl === next.baseUrl) return 'keep';
   return 'remove';

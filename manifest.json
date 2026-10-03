@@ -16,6 +16,9 @@
   "optional_permissions": [
     "identity"
   ],
+  "host_permissions": [
+    "https://docs.google.com/document/*"
+  ],
   "optional_host_permissions": [
     "http://*/*",
     "https://*/*"
@@ -23,6 +26,17 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://docs.google.com/document/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",

@@ -56,7 +56,7 @@ describe('saveProviderSettings key persistence', () => {
       clearApiKey: async () => { events.push('clear'); },
       writeConfig: async () => { events.push('config'); }
     };
-    await saveProviderSettings(storage, { type: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'm' }, 'keep', '');
+    await saveProviderSettings(storage, { type: 'fake', baseUrl: '', model: 'demo' }, 'keep', '');
     expect(events).toEqual(['clear', 'config']);
   });
 });

@@ -24,18 +24,20 @@ Depois de um novo `npm run build`, clique em **↻ Recarregar** no cartão da ex
 
 As opções abrem na primeira instalação. Depois, use o ícone da extensão → **Configurar provedor e chave**.
 
-1. Escolha o provedor: OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, Ollama, LM Studio ou "Outro endpoint compatível com OpenAI".
+1. Escolha o provedor: Ollama (local), Ollama Cloud (chave em ollama.com/settings/keys), OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, LM Studio ou "Outro endpoint compatível com OpenAI".
 2. Cole sua chave de API. O link "Onde obter uma chave" leva à página do provedor.
 3. Clique em **Listar modelos** e escolha um no campo "Modelo", ou digite o ID exato.
 4. Opcional: marque **Lembrar a chave neste computador** para não precisar colá-la de novo ao reabrir o navegador.
 5. Clique em **Salvar**. O Chrome pede permissão só para o endereço do provedor.
 6. **Testar conexão** confirma o acesso sem enviar nenhum texto seu.
 
-Para usar IA local, instale o [Ollama](https://ollama.com). Se aparecer erro 403, inicie-o com a variável `OLLAMA_ORIGINS=chrome-extension://*`.
+Para usar IA local, instale o [Ollama](https://ollama.com); nenhuma configuração extra é necessária. Os modelos `:cloud` do seu Ollama local (após `ollama signin`) também funcionam pelo preset "Ollama (local)".
 
 ## 4. Ativar nos sites
 
-Em cada site onde quiser usar a extensão, inclusive o Google Docs, clique no ícone ✦ e em **Ativar neste site**. A permissão vale só para aquele site e pode ser removida no mesmo menu (**Desativar neste site**).
+**Google Docs não precisa de ativação**: a extensão já funciona nos documentos. Recarregue (F5) as abas do Docs que estavam abertas antes da instalação.
+
+Nos demais sites onde quiser usar a extensão, clique no ícone ✦ e em **Ativar neste site**. A permissão vale só para aquele site e pode ser removida no mesmo menu (**Desativar neste site**).
 
 Sem ativar, o atalho `Ctrl+Shift+Y` e o menu do botão direito funcionam pontualmente na aba atual.
 

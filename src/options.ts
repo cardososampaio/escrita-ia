@@ -76,7 +76,7 @@ function applyPreset(preset: ProviderPreset, keepValues: boolean): void {
   networkFields.hidden = isFake;
   baseUrl.required = !isFake;
   model.required = !isFake;
-  keyFields.hidden = !providerUsesKey(preset.kind);
+  keyFields.hidden = !(preset.needsKey || providerUsesKey(preset.kind));
   baseUrl.readOnly = !['custom', 'ollama', 'lmstudio'].includes(preset.id);
   baseUrlHint.textContent = preset.id === 'custom'
     ? 'Informe a URL base de um serviço compatível com a API da OpenAI (termina normalmente em /v1).'
@@ -131,7 +131,12 @@ async function probe(listOnly: boolean): Promise<void> {
       const kind = currentPreset.kind;
       const modelId = model.value.trim() || currentPreset.modelHint || 'model';
       if (kind === 'ollama') {
-        config = { type: 'ollama', baseUrl: base, model: modelId };
+        const key = currentPreset.needsKey ? await keyForRequests({ type: 'ollama', baseUrl: base, model: modelId }) : undefined;
+        if (currentPreset.needsKey && !key) {
+          setStatus('Informe a chave de API do Ollama Cloud antes de consultar.', 'error');
+          return;
+        }
+        config = { type: 'ollama', baseUrl: base, model: modelId, apiKey: key };
       } else {
         const keyed = { type: kind as 'openai-compatible' | 'anthropic', baseUrl: base, model: modelId };
         const key = await keyForRequests(keyed);

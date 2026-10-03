@@ -3,7 +3,7 @@ import type { ChatMessage } from '../recipes/catalog.js';
 
 export type ProviderConfig =
   | { type: 'fake'; baseUrl: ''; model: 'demo' }
-  | { type: 'ollama'; baseUrl: string; model: string }
+  | { type: 'ollama'; baseUrl: string; model: string; apiKey?: string }
   | { type: 'openai-compatible'; baseUrl: string; model: string; apiKey?: string }
   | { type: 'anthropic'; baseUrl: string; model: string; apiKey?: string };
 
@@ -167,6 +167,7 @@ export async function generateText(config: ProviderConfig, messages: ChatMessage
     const baseWithApi = base.endsWith('/api') ? base : `${base}/api`;
     url = endpoint(baseWithApi, '/chat');
     body = { model: config.model, messages, stream: true };
+    if (config.apiKey?.trim()) headers.authorization = `Bearer ${config.apiKey.trim()}`;
   } else if (config.type === 'anthropic') {
     const baseWithVersion = base.endsWith('/v1') ? base : `${base}/v1`;
     url = endpoint(baseWithVersion, '/messages');

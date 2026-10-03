@@ -48,6 +48,13 @@ describe('provider connection probe', () => {
     expect(headers.get('authorization')).toBeNull();
   });
 
+  it('lists Ollama Cloud models with the bearer key', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ models: [{ name: 'gpt-oss:120b' }] }));
+    await expect(probeProvider({ type: 'ollama', baseUrl: 'https://ollama.com', model: 'gpt-oss:120b', apiKey: 'k' }, fetcher)).resolves.toMatchObject({ modelListed: true });
+    expect(fetcher.mock.calls[0]?.[0]).toBe('https://ollama.com/api/tags');
+    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer k');
+  });
+
   it('explains the Ollama origin restriction on HTTP 403', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 403 }));
     await expect(probeProvider({ type: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'x' }, fetcher)).rejects.toThrow(/OLLAMA_ORIGINS/);

@@ -52,9 +52,11 @@ async function refresh(): Promise<void> {
     activeOrigin = url.origin;
     originPattern = `${url.origin}/*`;
     isDocs = url.hostname === 'docs.google.com';
-    allowed = await chrome.permissions.contains({ origins: [originPattern] });
+    allowed = await chrome.permissions.contains({ origins: [isDocs ? 'https://docs.google.com/document/*' : originPattern] });
     siteLabel.textContent = `Aba atual: ${isDocs ? 'Google Docs' : url.hostname}`;
-    statusLabel.textContent = allowed ? 'Ativo neste site.' : 'Ainda não ativado neste site.';
+    statusLabel.textContent = isDocs ? 'Ativo automaticamente nos documentos do Google Docs. Se acabou de instalar, recarregue a aba (F5).' : allowed ? 'Ativo neste site.' : 'Ainda não ativado neste site.';
+    enableButton.hidden = isDocs;
+    if (isDocs) { panelButton.disabled = false; disableButton.hidden = true; showUsage(); return; }
     enableButton.textContent = allowed ? 'Recarregar neste site' : 'Ativar neste site';
     enableButton.disabled = false;
     panelButton.disabled = !allowed;

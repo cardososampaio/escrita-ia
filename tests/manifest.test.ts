@@ -6,6 +6,7 @@ const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'manifest.json')
   permissions: string[];
   optional_permissions?: string[];
   host_permissions?: string[];
+  content_scripts?: Array<{ matches: string[] }>;
   commands?: Record<string, unknown>;
 };
 
@@ -20,7 +21,11 @@ describe('extension manifest permission boundary', () => {
     expect(manifest.permissions).not.toContain('clipboardWrite');
     expect(manifest.permissions).not.toContain('identity');
     expect(manifest.optional_permissions).toEqual(['identity']);
-    expect(manifest.host_permissions).toBeUndefined();
+    expect(manifest.host_permissions).toEqual(['https://docs.google.com/document/*']);
+  });
+
+  it('runs on Google Docs documents without manual activation', () => {
+    expect(manifest.content_scripts?.[0]?.matches).toEqual(['https://docs.google.com/document/*']);
   });
 
   it('declares the keyboard shortcut for the assistant', () => {

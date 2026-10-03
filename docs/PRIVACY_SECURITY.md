@@ -36,7 +36,8 @@
 | `contextMenus` | Item "Revisar com IA" no menu do botão direito |
 | `declarativeNetRequestWithHostAccess` | Remover o cabeçalho `Origin` só das requisições da própria extensão ao servidor local configurado (o Ollama recusa a origem `chrome-extension://`). Não afeta páginas da web |
 | `sidePanel` | Espaço de leitura |
-| Acesso a sites (opcional, por origem) | Pedido quando você ativa um site ou salva um provedor |
+| `https://docs.google.com/document/*` (na instalação) | Mostrar o assistente nos documentos do Google Docs sem ativação manual |
+| Acesso a outros sites (opcional, por origem) | Pedido quando você ativa um site ou salva um provedor |
 | `identity` (opcional) | Só no modo avançado da Docs API |
 
 ## Limitações

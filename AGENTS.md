@@ -70,6 +70,8 @@ npm run verify
 
 - O E2E carrega a extensão real (`dist-test/`) no Chromium do Playwright, que precisa ser instalado uma vez com `npx playwright-core install chromium`; o Chrome com marca não aceita `--load-extension`. Ele cobre textarea, o Docs simulado e a página de opções. Para ver o navegador: `HEADED=1 node scripts/e2e.mjs`. As capturas de tela ficam em `test-results/`.
 - `npm run canary:docs` gera o script de verificação no Docs real.
+- `DOC_URL=<doc descartável> EXT_DIR=dist node scripts/debug-real-docs.mjs` carrega a extensão real num Google Doc real (o link precisa permitir edição) e salva `test-results/real-docs-debug.png`. A sessão aparece como colaborador anônimo enquanto o script roda.
+- No Docs, o ícone ancora no cursor **do próprio usuário**; cursores de colaboradores trazem `.kix-cursor-name` preenchido e devem ser ignorados.
 - Build com Docs API (modo avançado): `GOOGLE_OAUTH_CLIENT_ID="…apps.googleusercontent.com" npm run build` (ver `docs/GOOGLE_DOCS_SETUP.md`).
 
 ## Mapa do código

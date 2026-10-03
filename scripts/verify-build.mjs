@@ -9,7 +9,7 @@ const stable = JSON.parse(await readFile(resolve(stableDir, 'manifest.json'), 'u
 for (const forbidden of ['debugger', 'clipboardRead', 'cookies', 'webRequest', '<all_urls>']) {
   assert(!stable.permissions.includes(forbidden), `Stable build must not request ${forbidden}.`);
 }
-assert.equal(stable.host_permissions, undefined, 'Host access must stay optional and per origin.');
+assert.deepEqual(stable.host_permissions, ['https://docs.google.com/document/*'], 'Only Google Docs documents may be granted at install; other sites stay optional and per origin.');
 assert.equal(stable.minimum_chrome_version, '125', 'Minimum Chrome version must match the bundled PDF.js legacy build.');
 if (stable.oauth2) {
   assert.equal(stable.oauth2.scopes?.includes('https://www.googleapis.com/auth/documents'), true, 'OAuth build must use the Docs scope.');

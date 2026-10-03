@@ -23,6 +23,7 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
   { id: 'groq', label: 'Groq', kind: 'openai-compatible', baseUrl: 'https://api.groq.com/openai/v1', modelHint: 'llama-3.3-70b-versatile', needsKey: true, keyHelpUrl: 'https://console.groq.com/keys' },
   { id: 'mistral', label: 'Mistral', kind: 'openai-compatible', baseUrl: 'https://api.mistral.ai/v1', modelHint: 'mistral-large-latest', needsKey: true, keyHelpUrl: 'https://console.mistral.ai/api-keys' },
   { id: 'deepseek', label: 'DeepSeek', kind: 'openai-compatible', baseUrl: 'https://api.deepseek.com/v1', modelHint: 'deepseek-chat', needsKey: true, keyHelpUrl: 'https://platform.deepseek.com/api_keys' },
+  { id: 'ollama-cloud', label: 'Ollama Cloud (ollama.com)', kind: 'ollama', baseUrl: 'https://ollama.com', modelHint: '', needsKey: true, keyHelpUrl: 'https://ollama.com/settings/keys' },
   { id: 'ollama', label: 'Ollama (local)', kind: 'ollama', baseUrl: 'http://127.0.0.1:11434', modelHint: '', needsKey: false },
   { id: 'lmstudio', label: 'LM Studio (local)', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:1234/v1', modelHint: 'local-model', needsKey: false },
   { id: 'custom', label: 'Outro endpoint compatível com OpenAI', kind: 'openai-compatible', baseUrl: '', modelHint: '', needsKey: false },

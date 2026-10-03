@@ -1,4 +1,4 @@
-import { providerUsesKey, type ApiKeyAction } from './provider-key.js';
+import { providerAcceptsKey, type ApiKeyAction } from './provider-key.js';
 import type { ProviderKind } from '../providers/presets.js';
 
 export interface ProviderSettingsConfig {
@@ -28,7 +28,7 @@ export async function saveProviderSettings(
   const remember = Boolean(config.rememberKey);
   let keyMutationAttempted = false;
   try {
-    if (!providerUsesKey(config.type) || keyAction === 'remove') {
+    if (!providerAcceptsKey(config.type) || keyAction === 'remove') {
       keyMutationAttempted = true;
       await storage.clearApiKey();
     } else if (keyAction === 'replace') {

@@ -116,8 +116,11 @@ async function resolveProviderConfig(): Promise<ProviderConfig> {
     throw new Error(`Autorize o acesso ao provedor (${url.origin}) nas opções da extensão.`);
   }
   await syncLocalOriginRule(url.origin);
-  if (config.type === 'ollama') return { type: 'ollama', baseUrl: url.toString(), model: config.model.trim() };
   const apiKey = await readApiKey();
+  if (config.type === 'ollama') {
+    if (!apiKey && getPreset(config.presetId)?.needsKey) throw new Error('A chave do Ollama Cloud não está configurada nesta sessão. Informe-a nas opções.');
+    return { type: 'ollama', baseUrl: url.toString(), model: config.model.trim(), apiKey };
+  }
   if (!apiKey && getPreset(config.presetId)?.needsKey) {
     throw new Error('A chave de API não está configurada nesta sessão. Informe a chave nas opções (ou marque “Lembrar neste computador”).');
   }

@@ -10,7 +10,7 @@ Nada é alterado sem o seu clique. A extensão não tem servidor: o texto vai do
 
 - **Google Docs (modo nativo, sem configuração extra):** lê a seleção e cola a revisão pelo próprio editor. O Docs registra a mudança no histórico, então Ctrl+Z desfaz em um passo. A área de transferência não é usada. Validado num Google Doc real em 2026-10-03 (veja [GOOGLE_DOCS_STRATEGY_REPORT.md](GOOGLE_DOCS_STRATEGY_REPORT.md)).
 - **Editores comuns** (`textarea`, `input`, `contenteditable`): substituição com undo nativo. Em páginas que não são editores, a revisão pode ser copiada.
-- **Provedores (BYOK):** o Ollama local funciona sem configuração extra (validado com `LiquidAI/lfm2.5-350m` e `gemma4:e4b`). Também OpenAI, Anthropic (API nativa), Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, Ollama e LM Studio (locais), qualquer endpoint compatível com OpenAI, e um modo de demonstração sem IA. O botão "Listar modelos" consulta o provedor sem enviar nenhum texto seu.
+- **Provedores (BYOK):** o Ollama local funciona sem configuração extra (validado com `LiquidAI/lfm2.5-350m` e `gemma4:e4b`). Também Ollama Cloud (ollama.com, com chave), OpenAI, Anthropic (API nativa), Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, Ollama e LM Studio (locais), qualquer endpoint compatível com OpenAI, e um modo de demonstração sem IA. O botão "Listar modelos" consulta o provedor sem enviar nenhum texto seu.
 - **Ações:**
   - *Revisar* (substituem o trecho): corrigir gramática, melhorar clareza, tornar mais conciso, revisão leve preservando a voz, mais formal, traduzir para inglês acadêmico, instrução livre.
   - *Analisar* (só leitura): resumo, argumento e evidências, coerência metodológica, parecer, auditoria de citações.
@@ -30,13 +30,13 @@ npm run build
 
 1. Abra `chrome://extensions`, ative o **Modo do desenvolvedor** e clique em **Carregar sem compactação**. Selecione a pasta `dist/`.
 2. As opções abrem sozinhas: escolha o provedor, cole sua chave e clique em **Salvar**. Se quiser, marque "Lembrar a chave neste computador".
-3. Em cada site, inclusive `docs.google.com`, clique no ícone da extensão e em **Ativar neste site**. O acesso é pedido por site.
+3. **Google Docs funciona direto**: recarregue as abas do Docs que já estavam abertas. Para outros sites, clique no ícone da extensão e em **Ativar neste site** (o acesso é pedido por site).
 
 Passo a passo com imagens e dicas: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Segurança e privacidade (resumo)
 
-- Permissões instaladas: `activeTab`, `contextMenus`, `declarativeNetRequestWithHostAccess` (só para remover o cabeçalho `Origin` das chamadas da extensão a servidores locais como o Ollama), `scripting`, `sidePanel`, `storage`. O acesso a sites e provedores é pedido por origem. `identity` só existe no modo avançado opcional da Docs API.
+- Acesso concedido na instalação: só documentos do Google Docs (`https://docs.google.com/document/*`). Permissões: `activeTab`, `contextMenus`, `declarativeNetRequestWithHostAccess` (só para remover o cabeçalho `Origin` das chamadas da extensão a servidores locais como o Ollama), `scripting`, `sidePanel`, `storage`. O acesso a sites e provedores é pedido por origem. `identity` só existe no modo avançado opcional da Docs API.
 - A chave de API fica no service worker e nas opções, nunca na página. Por padrão vive só na sessão; ao marcar "lembrar", vai para o armazenamento local restrito à extensão.
 - No Docs, a escrita só acontece depois de reler a seleção e confirmar que é exatamente o trecho revisado. Qualquer tecla ou clique no documento depois da captura invalida a aplicação.
 - Detalhes em [docs/PRIVACY_SECURITY.md](docs/PRIVACY_SECURITY.md).

@@ -6,7 +6,7 @@ Use sempre um **documento descartável**. Os testes automatizados (`npm test`, `
 
 1. Carregue `dist/` em `chrome://extensions` (Modo do desenvolvedor → Carregar sem compactação).
 2. Configure um provedor nas opções. Para testar sem IA, use **Demonstração**.
-3. Abra o documento, clique no ícone da extensão e em **Ativar neste site**. Se o documento já estava aberto, recarregue a aba.
+3. Abra o documento (recarregue se ele já estava aberto antes da instalação). Não é preciso ativar o site.
 4. Rode os cenários e marque cada um:
 
 | # | Cenário | Esperado | OK? |
