@@ -1,4 +1,5 @@
 import { parseProviderBaseUrl } from '../core/provider-url.js';
+import { listPlanModels } from './chatgpt/responses.js';
 import { anthropicHeaders, type ProviderConfig } from './generate.js';
 
 export interface ProbeResult {
@@ -37,6 +38,11 @@ export function listModelIds(payload: unknown, provider: ProbeKind): string[] | 
 export async function probeProvider(config: ProviderConfig, fetcher: Fetcher = fetch): Promise<ProbeResult> {
   if (config.type === 'fake') {
     return { reachable: true, modelListed: null, message: 'Demonstração ativa; nenhuma conexão de rede foi feita.' };
+  }
+  if (config.type === 'chatgpt') {
+    const models = (await listPlanModels(config.accessToken, fetcher)).map((model) => model.slug);
+    const modelListed = config.model ? models.includes(config.model) : null;
+    return { reachable: true, modelListed, models, message: modelListed === false ? 'Conectado, mas este modelo não está disponível na sua assinatura.' : 'Conectado ao ChatGPT; seu plano está disponível.' };
   }
   const base = parseProviderBaseUrl(config.baseUrl).toString().replace(/\/$/, '');
   const model = config.model.trim();

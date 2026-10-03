@@ -20,6 +20,7 @@ const requiredStableFiles = [
   'assets/standard_fonts/LiberationSans-Regular.ttf',
   'fonts.css', 'fonts/instrument-sans-latin-400-normal.woff2', 'fonts/newsreader-latin-400-normal.woff2', 'fonts/ibm-plex-mono-latin-400-normal.woff2',
   'third-party/@fontsource/newsreader/LICENSE',
+  'assets/chatgpt-logo-white.svg',
   'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png',
   'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
   'docs/INSTALL.md', 'docs/GOOGLE_DOCS_MANUAL_TESTS.md', 'docs/GOOGLE_DOCS_SETUP.md', 'docs/PRIVACY_SECURITY.md',

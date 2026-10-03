@@ -468,18 +468,25 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
         refreshControls();
         if (session?.canApply && outputMode === 'revision' && !session.keepEditorFocus) applyButton.focus({ preventScroll: true });
       },
-      onError: (message) => {
+      onError: (message, extra) => {
         stopTimer();
         busy = false;
         cancelGeneration = null;
         completed = false;
         setStatus(status, message, true);
-        if (/configur|chave|provedor válido/i.test(message)) offerOptions(status);
+        if (extra?.manageUsageUrl) offerManageUsage(status, extra.manageUsageUrl, true);
+        else if (extra?.openOptions || /configur|chave|provedor válido|Conecte/i.test(message)) offerOptions(status);
         renderOutput();
         refreshControls();
       }
     });
   }
+
+  const offerManageUsage = (target: HTMLElement, url: string, primary = false): void => {
+    const link = el(doc, 'button', { type: 'button', className: primary ? 'link primary-link' : 'link', textContent: 'Gerenciar uso' });
+    link.addEventListener('click', () => { view.open(url, '_blank', 'noopener'); });
+    target.append(link);
+  };
 
   const offerOptions = (target: HTMLElement): void => {
     const link = el(doc, 'button', { type: 'button', className: 'link', textContent: 'Abrir configurações' });
@@ -664,6 +671,10 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
       return;
     }
     providerName.textContent = summary.label;
+    if (summary.plan) {
+      setStatus(homeStatus, 'Usando o plano ChatGPT');
+      offerManageUsage(homeStatus, 'https://chatgpt.com/settings/usage');
+    }
     providerModel.textContent = summary.model;
     providerSep.hidden = !summary.model;
     providerModel.hidden = !summary.model;

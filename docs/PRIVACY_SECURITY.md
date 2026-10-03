@@ -19,6 +19,13 @@
 - A chave é lida só pelo service worker, no momento da requisição. Nunca vai para a página, para mensagens ao content script ou para logs. Corpos de resposta de erro dos provedores não são exibidos, porque podem repetir o prompt.
 - Endpoints remotos exigem HTTPS. HTTP é aceito só em `localhost`, `127.0.0.1` e `[::1]`.
 
+## ChatGPT (sua assinatura)
+
+- Login oficial “Sign in with ChatGPT” (OAuth + PKCE). O trecho e a ação vão para `api.openai.com` e consomem o seu plano. Nenhuma conversa do ChatGPT é lida.
+- Tokens (access, refresh, ID) ficam **só em `chrome.storage.session`** (memória, apagada ao fechar o navegador), por exigência da OpenAI. Em `storage.local` ficam apenas o identificador da instalação, o `client_id` emitido e o e-mail.
+- Origens pedidas em tempo de execução ao clicar em “Continuar com ChatGPT”: `auth.openai.com`, `api.openai.com` e `127.0.0.1`. Esta última serve para ler a URL de retorno do login na aba; nenhuma porta é aberta.
+- “Desconectar” revoga o refresh token na OpenAI. Detalhes em `docs/CHATGPT_PLAN_SETUP.md`.
+
 ## Google Docs
 
 - **Modo nativo (padrão):** a extensão pede ao próprio editor que serialize a seleção atual num evento de cópia **sintético**, o que não lê nem altera a sua área de transferência. Depois entrega a revisão como uma colagem sintética, que o Docs registra no histórico (Ctrl+Z desfaz).

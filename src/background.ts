@@ -5,6 +5,10 @@ import { validateGenerationRequest } from './core/generation-request.js';
 import { CUSTOM_PROMPTS_KEY, normalizeCustomPrompts } from './core/custom-prompts.js';
 import { parseProviderBaseUrl } from './core/provider-url.js';
 import { syncLocalOriginRule } from './core/local-origin.js';
+import { MANAGE_USAGE_URL, RUNTIME_ORIGINS } from './providers/chatgpt/constants.js';
+import { isCallbackUrl, OAuthError } from './providers/chatgpt/oauth.js';
+import { ChatGptRequestError, listPlanModels } from './providers/chatgpt/responses.js';
+import { ChatGptSession, type Area } from './providers/chatgpt/session.js';
 import { findUniqueTextRange, getGoogleDocsDocument, applyGoogleDocsReplacement, parseGoogleDocumentId, type GoogleDocsRange } from './editors/google-docs-api.js';
 
 interface StoredProviderConfig {
@@ -95,7 +99,7 @@ async function restoreEnabledSites(): Promise<void> {
 async function readStoredConfig(): Promise<StoredProviderConfig | undefined> {
   const stored = await chrome.storage.local.get('providerConfig');
   const config = stored.providerConfig as StoredProviderConfig | undefined;
-  if (!config || !['fake', 'ollama', 'openai-compatible', 'anthropic'].includes(config.type)) return undefined;
+  if (!config || !['fake', 'ollama', 'openai-compatible', 'anthropic', 'chatgpt'].includes(config.type)) return undefined;
   return config;
 }
 
@@ -110,6 +114,12 @@ async function resolveProviderConfig(): Promise<ProviderConfig> {
   const config = await readStoredConfig();
   if (!config) throw new Error('Configure um provedor de IA nas opções da extensão.');
   if (config.type === 'fake') return { type: 'fake', baseUrl: '', model: 'demo' };
+  if (config.type === 'chatgpt') {
+    if (typeof config.model !== 'string' || !config.model.trim()) throw new Error('Escolha um modelo do ChatGPT nas opções (“Listar modelos”).');
+    if (!await chrome.permissions.contains({ origins: RUNTIME_ORIGINS })) throw new Error('Autorize o acesso à OpenAI nas opções (Continuar com ChatGPT).');
+    const accessToken = await chatgpt.accessToken();
+    return { type: 'chatgpt', baseUrl: '', model: config.model.trim(), accessToken, fast: config.fastMode !== false };
+  }
   if (typeof config.baseUrl !== 'string' || typeof config.model !== 'string' || !config.model.trim() || config.model.length > 256) {
     throw new Error('A configuração do provedor está malformada. Revise URL e modelo nas opções.');
   }
@@ -129,9 +139,13 @@ async function resolveProviderConfig(): Promise<ProviderConfig> {
   return { type: config.type, baseUrl: url.toString(), model: config.model.trim(), apiKey, fast: config.fastMode !== false };
 }
 
-async function providerSummary(): Promise<{ configured: boolean; label: string; model: string; local: boolean }> {
+async function providerSummary(): Promise<{ configured: boolean; label: string; model: string; local: boolean; plan?: boolean }> {
   const config = await readStoredConfig();
   if (!config) return { configured: false, label: 'Sem provedor', model: '', local: false };
+  if (config.type === 'chatgpt') {
+    const status = await chatgpt.status();
+    return { configured: status.connected, label: status.connected ? 'ChatGPT' : 'Conectar ChatGPT', model: config.model, local: false, plan: status.connected };
+  }
   const preset = getPreset(config.presetId ?? inferPresetId(config.type, config.baseUrl));
   let local = config.type === 'fake';
   try { local = local || LOOPBACK.has(new URL(config.baseUrl).hostname); } catch { /* URL inválida. */ }
@@ -201,6 +215,44 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === CONTEXT_MENU_ID) void openAssistantInTab(tab);
 });
 
+// ---------- ChatGPT (assinatura) ----------
+const chromeArea = (area: chrome.storage.StorageArea): Area => ({
+  get: (key) => area.get(key),
+  set: (items) => area.set(items),
+  remove: (key) => area.remove(key)
+});
+const chatgpt = new ChatGptSession({ local: chromeArea(chrome.storage.local), session: chromeArea(chrome.storage.session) });
+const OPTIONS_URL = (): string => chrome.runtime.getURL('options.html');
+
+async function startChatGptSignIn(options: { newAccount?: boolean; forceConsent?: boolean }): Promise<{ started: true }> {
+  if (!await chrome.permissions.contains({ origins: RUNTIME_ORIGINS })) throw new Error('Autorize o acesso à OpenAI para continuar.');
+  const { url } = await chatgpt.beginSignIn(options);
+  const tab = await chrome.tabs.create({ url, active: true });
+  if (typeof tab.id === 'number') await chatgpt.attachTab(tab.id);
+  return { started: true };
+}
+
+/**
+ * Captura do callback loopback: nenhum servidor escuta em 127.0.0.1. A aba de login navega para
+ * http://127.0.0.1:PORTA/callback?…; com a permissão de host para 127.0.0.1 a extensão lê essa URL,
+ * conclui o login e leva a aba para as opções (sem código ou state na URL final).
+ */
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  const url = changeInfo.url;
+  if (!url || !url.startsWith('http://127.0.0.1:')) return;
+  void (async () => {
+    const pending = await chatgpt.pending();
+    if (!pending || (pending.tabId !== undefined && pending.tabId !== tabId) || !isCallbackUrl(url, pending)) return;
+    let outcome = 'chatgpt-connected';
+    try {
+      await chatgpt.completeSignIn(url);
+    } catch (error) {
+      outcome = `chatgpt-error=${encodeURIComponent(error instanceof Error ? error.message : 'Falha ao conectar.')}`;
+    }
+    try { await chrome.tabs.update(tabId, { url: `${OPTIONS_URL()}#${outcome}` }); } catch { /* aba fechada */ }
+  })();
+});
+
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command !== 'open-assistant') return;
   if (tab) {
@@ -234,6 +286,15 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
   if (message.type === 'GET_PROVIDER_SUMMARY') return reply(providerSummary(), 'Falha ao ler o provedor.');
   if (message.type === 'GET_CONTENT_SETTINGS') {
     return reply(chrome.storage.local.get({ docsApiMode: false }).then((value) => ({ docsApiMode: Boolean(value.docsApiMode) })), 'Falha ao ler as preferências.');
+  }
+  if (message.type === 'CHATGPT_STATUS') return reply(chatgpt.status().then((status) => ({ ...status, manageUsageUrl: MANAGE_USAGE_URL })), 'Falha ao ler o estado do ChatGPT.');
+  if (message.type === 'CHATGPT_SIGN_IN') {
+    const options = message as { newAccount?: unknown; forceConsent?: unknown };
+    return reply(startChatGptSignIn({ newAccount: options.newAccount === true, forceConsent: options.forceConsent === true }), 'Não foi possível iniciar o login.');
+  }
+  if (message.type === 'CHATGPT_SIGN_OUT') return reply(chatgpt.signOut(), 'Não foi possível desconectar.');
+  if (message.type === 'CHATGPT_LIST_MODELS') {
+    return reply((async () => ({ models: await listPlanModels(await chatgpt.accessToken()) }))(), 'Não foi possível listar os modelos do ChatGPT.');
   }
   if (message.type === 'GET_CUSTOM_PROMPTS') {
     return reply(chrome.storage.local.get(CUSTOM_PROMPTS_KEY).then((value) => normalizeCustomPrompts(value[CUSTOM_PROMPTS_KEY])), 'Falha ao ler os comandos.');
@@ -318,7 +379,9 @@ chrome.runtime.onConnect.addListener((port) => {
     } catch (error) {
       if (!controller.signal.aborted) {
         const text = error instanceof Error ? error.message : String(error);
-        send({ type: 'error', error: /Failed to fetch|NetworkError/i.test(text) ? 'Não foi possível conectar ao provedor. Verifique a URL, a conexão e se o serviço está ativo.' : text });
+        const manageUsage = error instanceof ChatGptRequestError && error.manageUsage;
+        const needsLogin = error instanceof OAuthError;
+        send({ type: 'error', error: /Failed to fetch|NetworkError/i.test(text) ? 'Não foi possível conectar ao provedor. Verifique a URL, a conexão e se o serviço está ativo.' : text, ...(manageUsage ? { manageUsageUrl: MANAGE_USAGE_URL } : {}), ...(needsLogin ? { openOptions: true } : {}) });
       }
     } finally {
       busy = false;

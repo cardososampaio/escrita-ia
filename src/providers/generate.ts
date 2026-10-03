@@ -1,5 +1,6 @@
 import { parseProviderBaseUrl } from '../core/provider-url.js';
 import type { ChatMessage } from '../recipes/catalog.js';
+import { streamResponse } from './chatgpt/responses.js';
 
 interface CommonOptions {
   /** Desliga o "raciocínio" (thinking) quando o provedor permite. Padrão: true. */
@@ -10,7 +11,9 @@ export type ProviderConfig =
   | { type: 'fake'; baseUrl: ''; model: 'demo' }
   | ({ type: 'ollama'; baseUrl: string; model: string; apiKey?: string } & CommonOptions)
   | ({ type: 'openai-compatible'; baseUrl: string; model: string; apiKey?: string } & CommonOptions)
-  | ({ type: 'anthropic'; baseUrl: string; model: string; apiKey?: string } & CommonOptions);
+  | ({ type: 'anthropic'; baseUrl: string; model: string; apiKey?: string } & CommonOptions)
+  /** Assinatura ChatGPT via "Sign in with ChatGPT" (token OAuth do plano, nunca chave de API). */
+  | ({ type: 'chatgpt'; baseUrl: ''; model: string; accessToken: string } & CommonOptions);
 
 export const ANTHROPIC_VERSION = '2023-06-01';
 
@@ -199,6 +202,11 @@ export async function generateText(config: ProviderConfig, messages: ChatMessage
     const demo = allText.includes('<revisao>') ? `<revisao>${demoText}</revisao>` : allText.includes('<resposta>') ? `<resposta>${demoText}</resposta>` : demoText;
     options.onToken?.(demo);
     return demo;
+  }
+  if (config.type === 'chatgpt') {
+    const output = await streamResponse(config.accessToken, config.model, messages, { fast: config.fast, signal: options.signal, onToken: options.onToken, onReasoning: options.onReasoning, fetcher: options.fetcher });
+    if (!output.trim()) throw new Error('O ChatGPT retornou uma resposta vazia.');
+    return output;
   }
   const fetcher = options.fetcher ?? fetch;
   const base = normalizedBase(config.baseUrl);

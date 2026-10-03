@@ -5,7 +5,7 @@ export interface GenerationHandlers {
   onStatus(text: string): void;
   onToken(token: string): void;
   onDone(text: string): void;
-  onError(message: string): void;
+  onError(message: string, extra?: { manageUsageUrl?: string; openOptions?: boolean }): void;
 }
 
 /** Inicia uma geração no service worker. Devolve uma função que cancela a geração. */
@@ -18,7 +18,7 @@ export function startGeneration(recipeId: RecipeId, input: RecipeInput, handlers
     handlers.onError(error instanceof Error ? `${error.message} Recarregue a página se a extensão foi atualizada.` : String(error));
     return () => undefined;
   }
-  port.onMessage.addListener((message: { type?: string; token?: string; text?: string; error?: string }) => {
+  port.onMessage.addListener((message: { type?: string; token?: string; text?: string; error?: string; manageUsageUrl?: string; openOptions?: boolean }) => {
     if (finished) return;
     if (message.type === 'status') handlers.onStatus(message.text ?? 'Processando…');
     if (message.type === 'token' && message.token) handlers.onToken(message.token);
@@ -29,7 +29,7 @@ export function startGeneration(recipeId: RecipeId, input: RecipeInput, handlers
     }
     if (message.type === 'error') {
       finished = true;
-      handlers.onError(message.error ?? 'Falha ao gerar a sugestão.');
+      handlers.onError(message.error ?? 'Falha ao gerar a sugestão.', { manageUsageUrl: message.manageUsageUrl, openOptions: message.openOptions });
       port.disconnect();
     }
   });
@@ -60,6 +60,8 @@ export interface ProviderSummary {
   label: string;
   model: string;
   local: boolean;
+  /** Provedor é a assinatura ChatGPT (exibir "Usando o plano ChatGPT"). */
+  plan?: boolean;
 }
 
 export async function fetchProviderSummary(): Promise<ProviderSummary | null> {

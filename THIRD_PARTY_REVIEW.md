@@ -36,6 +36,12 @@ The product's project license is MIT (provisional; see `README.md`). Runtime dep
 - **Decision:** architecture reference only. The Docs spike independently calls documented Chrome debugger/CDP APIs, isolated in a separate experimental manifest; it does not copy WebBrain's implementation.
 - **Upstream:** https://github.com/webbrain-one/webbrain
 
+## Sign in with ChatGPT DevKit — `openai/sign-in-with-chatgpt-devkit`
+
+- **Reviewed:** 2026-10-03, documentation only (developers.openai.com/siwc).
+- **Code reused:** none. The devkit is not MIT; the protocol was implemented independently from the public documentation in `src/providers/chatgpt/`.
+- **Assets:** the official `chatgpt-logo-white.svg` (developers.openai.com/assets/siwc/), used next to the “Continuar com ChatGPT” button as the UI guidelines require.
+
 ## Scope and limitations of this review
 
 This review was completed after the first prototype was already present, but no upstream source code was copied during that prototype. The review is limited to the files and claims listed above; it is not an exhaustive audit of the upstream repositories. Before adding any upstream algorithm, code fragment, asset, or dependency, inspect the exact pinned revision and license and record it here.

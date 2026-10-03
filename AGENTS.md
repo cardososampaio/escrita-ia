@@ -37,7 +37,8 @@ Leia nesta ordem:
 - A simulação `tests/google-docs/fake-docs.ts` e `tests/fixtures/fake-docs.html` reproduz o comportamento medido. Se o Docs real mudar, atualize primeiro o relatório e depois a simulação.
 - Sempre que mexer em `src/editors/google-docs/`, rode o canário (`npm run canary:docs` + `docs/GOOGLE_DOCS_MANUAL_TESTS.md`), se houver um documento descartável disponível.
 - **Proibido** definir `window._docs_annotate_canvas_by_ext` com o ID de outra extensão. O canvas anotado só pode ser usado com allowlist oficial concedida a esta extensão.
-- **Proibido** usar cookies, tokens de sessão, endpoints privados do Docs ou do ChatGPT, e a permissão `debugger` na build estável.
+- **Proibido** usar cookies, tokens de sessão, endpoints privados do Docs ou do ChatGPT/Codex (`chatgpt.com/backend-api/...`), o `client_id` de outro app, e a permissão `debugger` na build estável.
+- **ChatGPT (assinatura):** só pelo fluxo oficial “Sign in with ChatGPT” para apps open source (`src/providers/chatgpt/`, ADR `docs/adr/0001-login-chatgpt-plano-oficial.md`). Tokens só em `chrome.storage.session`; nunca em `storage.local`, log ou mensagem para content script.
 - Sem validação ao vivo, a documentação diz "implementado, não validado ao vivo". Compatibilidade nunca é declarada sem a matriz manual preenchida com data e versão do Chrome.
 - Qualquer bug do Docs que não possa ser automatizado vira um caso no checklist manual (`docs/GOOGLE_DOCS_MANUAL_TESTS.md`).
 

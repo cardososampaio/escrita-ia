@@ -202,6 +202,24 @@ try {
   await page.keyboard.press('Escape');
   pass('custom-commands-in-panel');
 
+  // ---------- ChatGPT (assinatura): bloco nas opções e captura do callback loopback, sem rede ----------
+  const optionsChat = await context.newPage();
+  await optionsChat.goto(`chrome-extension://${extensionId}/options.html`);
+  await optionsChat.locator('#preset').selectOption('chatgpt');
+  await optionsChat.getByRole('button', { name: 'Continuar com ChatGPT' }).waitFor();
+  assert.equal(await optionsChat.locator('#url-fields').isVisible(), false, 'Campos de URL não deveriam aparecer para o ChatGPT.');
+  assert.equal(await optionsChat.locator('#key-fields').isVisible(), false, 'ChatGPT não usa chave de API.');
+  await optionsChat.close();
+  await worker.evaluate(() => chrome.storage.session.set({ chatgptPendingAuth: { state: 'esperado', nonce: 'n', verifier: 'v', redirectUri: 'http://127.0.0.1:59999/callback', createdAt: Date.now() } }));
+  const loginTab = await context.newPage();
+  await loginTab.goto('http://127.0.0.1:59999/callback?code=x&state=adulterado&client_id=oaiapp_teste').catch(() => undefined);
+  await loginTab.waitForURL(/options\.html/, { timeout: 10_000 });
+  await loginTab.locator('#chatgpt-state').filter({ hasText: /não confere/ }).waitFor({ timeout: 10_000 });
+  assert(!loginTab.url().includes('code=') && !loginTab.url().includes('state='), `Código ou state ficaram na URL: ${loginTab.url()}`);
+  assert.equal(await worker.evaluate(async () => (await chrome.storage.session.get('chatgptPendingAuth')).chatgptPendingAuth), undefined, 'A transação de login deveria ser descartada.');
+  await loginTab.close();
+  pass('chatgpt-callback-captured-and-state-rejected');
+
   // ---------- Provedor real (opcional): OLLAMA_MODEL=nome-do-modelo ----------
   if (process.env.OLLAMA_MODEL) {
     const model = process.env.OLLAMA_MODEL;

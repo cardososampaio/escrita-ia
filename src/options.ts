@@ -34,6 +34,15 @@ const status = $<HTMLParagraphElement>('#status');
 const docsApiMode = $<HTMLInputElement>('#docs-api-mode');
 const docsConnectButton = $<HTMLButtonElement>('#docs-connect');
 const docsStatus = $<HTMLParagraphElement>('#docs-status');
+const chatgptFields = $<HTMLDivElement>('#chatgpt-fields');
+const urlFields = $<HTMLDivElement>('#url-fields');
+const chatgptConnect = $<HTMLButtonElement>('#chatgpt-connect');
+const chatgptState = $<HTMLParagraphElement>('#chatgpt-state');
+const chatgptConsent = $<HTMLButtonElement>('#chatgpt-consent');
+const chatgptSwitch = $<HTMLButtonElement>('#chatgpt-switch');
+const chatgptSignOut = $<HTMLButtonElement>('#chatgpt-signout');
+const chatgptUsage = $<HTMLAnchorElement>('#chatgpt-usage');
+const chatgptWelcome = $<HTMLDialogElement>('#chatgpt-welcome');
 
 let savedConfig: ProviderSettingsConfig | undefined;
 let currentPreset: ProviderPreset = getPreset('openai')!;
@@ -76,10 +85,14 @@ function applyPreset(preset: ProviderPreset, keepValues: boolean): void {
   const previous = currentPreset;
   currentPreset = preset;
   const isFake = preset.kind === 'fake';
+  const isChatGpt = preset.kind === 'chatgpt';
   networkFields.hidden = isFake;
-  baseUrl.required = !isFake;
+  chatgptFields.hidden = !isChatGpt;
+  urlFields.hidden = isChatGpt;
+  baseUrl.required = !isFake && !isChatGpt;
+  if (isChatGpt) void refreshChatGptState();
   model.required = !isFake;
-  keyFields.hidden = !(preset.needsKey || providerUsesKey(preset.kind));
+  keyFields.hidden = isChatGpt || !(preset.needsKey || providerUsesKey(preset.kind));
   baseUrl.readOnly = !['custom', 'ollama', 'lmstudio'].includes(preset.id);
   baseUrlHint.textContent = preset.id === 'custom'
     ? 'Informe a URL base de um serviço compatível com a API da OpenAI (termina normalmente em /v1).'
@@ -115,7 +128,7 @@ async function keyForRequests(config: ProviderConfig): Promise<string | undefine
 }
 
 /** Mostra os modelos numa lista de seleção; "Outro ID…" volta ao campo de texto. */
-function fillModels(models: string[]): void {
+function fillModels(models: string[], keepOrder = false): void {
   if (!models.length) {
     modelSelect.hidden = true;
     model.hidden = false;
@@ -123,7 +136,8 @@ function fillModels(models: string[]): void {
     return;
   }
   const current = model.value.trim();
-  const sorted = [...new Set(models)].sort((a, b) => a.localeCompare(b));
+  const unique = [...new Set(models)];
+  const sorted = keepOrder ? unique : unique.sort((a, b) => a.localeCompare(b));
   modelSelect.replaceChildren(...sorted.map((id) => new Option(id, id)), new Option('Outro ID (digitar)…', OTHER_MODEL));
   if (current && sorted.includes(current)) {
     modelSelect.value = current;
@@ -155,6 +169,14 @@ async function probe(listOnly: boolean, silent = false): Promise<void> {
   setStatus('Consultando o provedor (nenhum texto seu é enviado)…');
   try {
     let config: ProviderConfig;
+    if (currentPreset.kind === 'chatgpt') {
+      const result = await chrome.runtime.sendMessage({ type: 'CHATGPT_LIST_MODELS' }) as { models?: Array<{ slug: string }>; ok?: false; error?: string };
+      if (!result?.models) throw new Error(result?.error ?? 'Conecte sua conta do ChatGPT primeiro.');
+      const slugs = result.models.map((entry) => entry.slug);
+      if (slugs.length) fillModels(slugs, true);
+      if (!silent) setStatus(slugs.length ? `${slugs.length} modelo(s) disponível(is) na sua assinatura.` : 'Nenhum modelo disponível para esta conta.', slugs.length ? 'ok' : 'error');
+      return;
+    }
     if (currentPreset.kind === 'fake') {
       config = { type: 'fake', baseUrl: '', model: 'demo' };
     } else {
@@ -207,6 +229,22 @@ async function probe(listOnly: boolean, silent = false): Promise<void> {
 async function save(event: SubmitEvent): Promise<void> {
   event.preventDefault();
   let config: ProviderSettingsConfig;
+  if (currentPreset.kind === 'chatgpt') {
+    if (!model.value.trim()) {
+      setStatus('Conecte sua conta e escolha um modelo (“Listar modelos”).', 'error');
+      return;
+    }
+    config = { type: 'chatgpt', baseUrl: '', model: model.value.trim(), presetId: 'chatgpt', fastMode: fastMode.checked };
+    try {
+      await saveProviderSettings(settingsStorage, config, 'remove', '', false);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error), 'error');
+      return;
+    }
+    savedConfig = config;
+    setStatus(`Salvo. Provedor: ChatGPT (sua assinatura) · ${config.model}.`, 'ok');
+    return;
+  }
   try {
     const parsed = formConfig();
     config = { type: parsed.type, baseUrl: parsed.baseUrl, model: parsed.model, presetId: currentPreset.id, rememberKey: rememberKey.checked, fastMode: fastMode.checked };
@@ -314,6 +352,7 @@ async function init(): Promise<void> {
   await refreshDocsStatus();
   // Se o provedor salvo já está autorizado, carrega a lista de modelos sem pedir nada.
   if (savedConfig && savedConfig.type !== 'fake') void probe(true, true);
+  await handleChatGptReturn();
 }
 
 presetField.addEventListener('change', () => {
@@ -336,6 +375,89 @@ $<HTMLAnchorElement>('#shortcuts-link').addEventListener('click', (event) => {
   event.preventDefault();
   void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
 });
+
+// ---------- ChatGPT (assinatura) ----------
+interface ChatGptStatusView { connected: boolean; registered: boolean; email?: string; planUsageEnabled: boolean; needsReauth: boolean }
+
+async function refreshChatGptState(): Promise<ChatGptStatusView | null> {
+  let state: ChatGptStatusView;
+  try {
+    state = await chrome.runtime.sendMessage({ type: 'CHATGPT_STATUS' }) as ChatGptStatusView;
+  } catch {
+    return null;
+  }
+  chatgptConnect.hidden = state.connected && state.planUsageEnabled;
+  chatgptSignOut.hidden = !state.connected;
+  chatgptSwitch.hidden = !state.registered;
+  chatgptUsage.hidden = !state.connected;
+  chatgptConsent.hidden = !state.connected || state.planUsageEnabled;
+  chatgptState.classList.remove('error', 'ok');
+  if (state.connected && state.planUsageEnabled) {
+    chatgptState.textContent = `Usando o plano ChatGPT${state.email ? ` · ${state.email}` : ''}.`;
+    chatgptState.classList.add('ok');
+  } else if (state.connected) {
+    chatgptState.textContent = 'Conectado, mas o uso do plano não foi autorizado. Clique em “Ativar uso do plano”.';
+    chatgptState.classList.add('error');
+  } else if (state.needsReauth || state.registered) {
+    chatgptState.textContent = `Conecte de novo${state.email ? ` (${state.email})` : ''}: as credenciais ficam só na memória do navegador.`;
+  } else {
+    chatgptState.textContent = 'Não conectado.';
+  }
+  return state;
+}
+
+async function startChatGpt(options: { newAccount?: boolean; forceConsent?: boolean } = {}): Promise<void> {
+  chatgptConnect.disabled = true;
+  try {
+    const granted = await chrome.permissions.request({ origins: ['https://auth.openai.com/*', 'https://api.openai.com/*', 'http://127.0.0.1/*'] });
+    if (!granted) {
+      chatgptState.textContent = 'Permissão não concedida; nada foi enviado.';
+      return;
+    }
+    const result = await chrome.runtime.sendMessage({ type: 'CHATGPT_SIGN_IN', ...options }) as { started?: boolean; error?: string };
+    chatgptState.textContent = result?.started ? 'Abrimos o login da OpenAI em uma nova aba. Ao concluir, você volta para cá.' : result?.error ?? 'Não foi possível iniciar o login.';
+  } finally {
+    chatgptConnect.disabled = false;
+  }
+}
+
+chatgptConnect.addEventListener('click', () => { void startChatGpt(); });
+chatgptConsent.addEventListener('click', () => { void startChatGpt({ forceConsent: true }); });
+chatgptSwitch.addEventListener('click', () => { void startChatGpt({ newAccount: true }); });
+chatgptSignOut.addEventListener('click', async () => {
+  const result = await chrome.runtime.sendMessage({ type: 'CHATGPT_SIGN_OUT' }) as { revocationConfirmed?: boolean };
+  await refreshChatGptState();
+  chatgptState.textContent = result?.revocationConfirmed === false
+    ? 'Desconectado neste navegador, mas a revogação na OpenAI não foi confirmada. Você pode remover o acesso nas configurações do ChatGPT.'
+    : 'Desconectado.';
+});
+$<HTMLButtonElement>('#chatgpt-welcome-ok').addEventListener('click', () => {
+  chatgptWelcome.close();
+  void chrome.storage.local.set({ chatgptWelcomeSeen: true });
+});
+
+/** Retorno do login (a aba volta para opções.html#chatgpt-connected ou #chatgpt-error=…). */
+async function handleChatGptReturn(): Promise<void> {
+  const hash = location.hash;
+  if (!hash.startsWith('#chatgpt-')) return;
+  history.replaceState(null, '', location.pathname);
+  presetField.value = 'chatgpt';
+  applyPreset(getPreset('chatgpt')!, true);
+  const state = await refreshChatGptState();
+  if (hash.startsWith('#chatgpt-error=')) {
+    chatgptState.textContent = decodeURIComponent(hash.slice('#chatgpt-error='.length));
+    chatgptState.classList.remove('ok');
+    chatgptState.classList.add('error');
+    return;
+  }
+  if (!state?.connected) return;
+  await probe(true, true);
+  if (model.value.trim() && savedConfig?.type !== 'chatgpt') {
+    $<HTMLFormElement>('#settings').requestSubmit();
+  }
+  const seen = (await chrome.storage.local.get('chatgptWelcomeSeen')).chatgptWelcomeSeen;
+  if (state.planUsageEnabled && !seen) chatgptWelcome.showModal();
+}
 
 setupCommandEditor();
 void init();

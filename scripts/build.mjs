@@ -42,6 +42,8 @@ for (const [pkg, files] of fontFiles) {
   });
 }
 await cp(resolve(root, 'fonts.css'), resolve(dist, 'fonts.css'));
+await mkdir(resolve(dist, 'assets'), { recursive: true });
+await cp(resolve(root, 'assets/chatgpt-logo-white.svg'), resolve(dist, 'assets/chatgpt-logo-white.svg'));
 for (const file of ['manifest.json', 'popup.html', 'popup.css', 'panel.html', 'panel.css', 'options.html', 'options.css', 'LICENSE', 'README.md', 'THIRD_PARTY_REVIEW.md', 'THIRD_PARTY_NOTICES.md']) {
   await cp(resolve(root, file), resolve(dist, file));
 }

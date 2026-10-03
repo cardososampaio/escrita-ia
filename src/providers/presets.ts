@@ -1,4 +1,4 @@
-export type ProviderKind = 'fake' | 'ollama' | 'openai-compatible' | 'anthropic';
+export type ProviderKind = 'fake' | 'ollama' | 'openai-compatible' | 'anthropic' | 'chatgpt';
 
 export interface ProviderPreset {
   id: string;
@@ -16,7 +16,8 @@ export interface ProviderPreset {
  * apenas sugestões: o botão "Listar modelos" consulta o endpoint e mostra os disponíveis.
  */
 export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
-  { id: 'openai', label: 'OpenAI', kind: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', modelHint: 'gpt-4.1-mini', needsKey: true, keyHelpUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'chatgpt', label: 'ChatGPT (sua assinatura) · prévia', kind: 'chatgpt', baseUrl: '', modelHint: '', needsKey: false },
+  { id: 'openai', label: 'OpenAI (chave de API)', kind: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', modelHint: 'gpt-4.1-mini', needsKey: true, keyHelpUrl: 'https://platform.openai.com/api-keys' },
   { id: 'anthropic', label: 'Anthropic (Claude)', kind: 'anthropic', baseUrl: 'https://api.anthropic.com', modelHint: 'claude-sonnet-5-5', needsKey: true, keyHelpUrl: 'https://console.anthropic.com/settings/keys' },
   { id: 'gemini', label: 'Google Gemini', kind: 'openai-compatible', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', modelHint: 'gemini-2.5-flash', needsKey: true, keyHelpUrl: 'https://aistudio.google.com/apikey' },
   { id: 'openrouter', label: 'OpenRouter', kind: 'openai-compatible', baseUrl: 'https://openrouter.ai/api/v1', modelHint: 'openrouter/auto', needsKey: true, keyHelpUrl: 'https://openrouter.ai/keys' },
@@ -42,5 +43,6 @@ export function inferPresetId(kind: ProviderKind, baseUrl: string): string {
   if (kind === 'ollama') return 'ollama';
   if (kind === 'fake') return 'fake';
   if (kind === 'anthropic') return 'anthropic';
+  if (kind === 'chatgpt') return 'chatgpt';
   return 'custom';
 }
