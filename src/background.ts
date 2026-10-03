@@ -285,7 +285,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
   }
   if (message.type === 'GET_PROVIDER_SUMMARY') return reply(providerSummary(), 'Falha ao ler o provedor.');
   if (message.type === 'GET_CONTENT_SETTINGS') {
-    return reply(chrome.storage.local.get({ docsApiMode: false }).then((value) => ({ docsApiMode: Boolean(value.docsApiMode) })), 'Falha ao ler as preferências.');
+    return reply(chrome.storage.local.get({ docsApiMode: false, showIdleLauncher: false }).then((value) => ({ docsApiMode: Boolean(value.docsApiMode), showIdleLauncher: Boolean(value.showIdleLauncher) })), 'Falha ao ler as preferências.');
   }
   if (message.type === 'CHATGPT_STATUS') return reply(chatgpt.status().then((status) => ({ ...status, manageUsageUrl: MANAGE_USAGE_URL })), 'Falha ao ler o estado do ChatGPT.');
   if (message.type === 'CHATGPT_SIGN_IN') {

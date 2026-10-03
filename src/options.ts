@@ -370,6 +370,9 @@ clearKeyButton.addEventListener('click', async () => {
   setStatus('Chave removida.', 'ok');
 });
 docsApiMode.addEventListener('change', () => { void chrome.storage.local.set({ docsApiMode: docsApiMode.checked }); });
+const showIdleLauncher = $<HTMLInputElement>('#show-idle-launcher');
+void chrome.storage.local.get({ showIdleLauncher: false }).then((value) => { showIdleLauncher.checked = Boolean(value.showIdleLauncher); });
+showIdleLauncher.addEventListener('change', () => { void chrome.storage.local.set({ showIdleLauncher: showIdleLauncher.checked }); });
 docsConnectButton.addEventListener('click', () => { void connectGoogle(); });
 $<HTMLAnchorElement>('#shortcuts-link').addEventListener('click', (event) => {
   event.preventDefault();

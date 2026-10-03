@@ -17,16 +17,19 @@ if (!win[CONTENT_SCRIPT_GUARD] && document.documentElement && window.top === win
   initialize();
 }
 
-interface ContentSettings { docsApiMode: boolean }
+interface ContentSettings { docsApiMode: boolean; showIdleLauncher: boolean }
 
 function initialize(): void {
   const ui = createUiRoot(document);
   const onDocs = isGoogleDocsDocumentUrl(location.href);
   let assistant: AssistantHandle | null = null;
   let assistantIsManual = false;
-  let settings: ContentSettings = { docsApiMode: false };
+  let settings: ContentSettings = { docsApiMode: false, showIdleLauncher: false };
   void chrome.runtime.sendMessage({ type: 'GET_CONTENT_SETTINGS' })
-    .then((value: Partial<ContentSettings> | undefined) => { settings = { docsApiMode: Boolean(value?.docsApiMode) }; })
+    .then((value: Partial<ContentSettings> | undefined) => {
+      settings = { docsApiMode: Boolean(value?.docsApiMode), showIdleLauncher: Boolean(value?.showIdleLauncher) };
+      refreshLauncher();
+    })
     .catch(() => undefined);
 
   const openOptions = (): void => { void chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' }).catch(() => undefined); };
@@ -200,7 +203,8 @@ function initialize(): void {
     if (onDocs) {
       const capture = docsAdapter?.currentCapture();
       if (capture) launcher.show({ label: 'Revisar com IA', rect: docsAnchor(), above: launcherAnchor(), title: 'Revisar a seleção com IA (Ctrl+Shift+Y)' });
-      else launcher.show({ label: 'Escrita IA', rect: null, idle: true, title: 'Selecione um trecho do documento para revisar com IA' });
+      else if (settings.showIdleLauncher) launcher.show({ label: 'Escrita IA', rect: null, idle: true, title: 'Selecione um trecho do documento para revisar com IA' });
+      else launcher.hide();
       return;
     }
     if (document.activeElement === ui.host) return;

@@ -124,6 +124,12 @@ try {
   await context.route('https://docs.google.com/document/d/fake/edit', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: docsFixture }));
   await page.goto('https://docs.google.com/document/d/fake/edit');
   await page.waitForFunction(() => !!document.querySelector('#academic-writing-assistant-root'));
+  await page.waitForTimeout(800);
+  assert.equal(await page.getByRole('button', { name: 'Escrita IA' }).count(), 0, 'O botão fixo deveria estar desligado por padrão.');
+  pass('docs-idle-launcher-off-by-default');
+  await worker.evaluate(() => chrome.storage.local.set({ showIdleLauncher: true }));
+  await page.reload();
+  await page.waitForFunction(() => !!document.querySelector('#academic-writing-assistant-root'));
   await page.getByRole('button', { name: 'Escrita IA' }).waitFor();
   await page.evaluate(() => window.__fakeDocs.select(2, 13));
   const launcher = page.getByRole('button', { name: 'Revisar com IA' });
