@@ -2,7 +2,10 @@ export {};
 
 const siteLabel = document.querySelector<HTMLParagraphElement>('#site')!;
 const statusLabel = document.querySelector<HTMLParagraphElement>('#status')!;
+const providerLabel = document.querySelector<HTMLParagraphElement>('#provider')!;
+const usage = document.querySelector<HTMLParagraphElement>('#usage')!;
 const enableButton = document.querySelector<HTMLButtonElement>('#enable')!;
+const disableButton = document.querySelector<HTMLButtonElement>('#disable')!;
 const panelButton = document.querySelector<HTMLButtonElement>('#open-panel')!;
 const optionsButton = document.querySelector<HTMLButtonElement>('#open-options')!;
 
@@ -10,8 +13,30 @@ let activeTab: chrome.tabs.Tab | undefined;
 let activeOrigin = '';
 let originPattern = '';
 let allowed = false;
+let isDocs = false;
+
+function showUsage(): void {
+  usage.hidden = false;
+  usage.textContent = isDocs
+    ? 'No Google Docs: selecione o trecho e pressione Ctrl+C. Clique em “✦ Revisar trecho”, escolha a ação e use “Substituir no Docs”. Ctrl+Z desfaz.'
+    : 'Selecione um trecho: o botão “✦ Revisar com IA” aparece ao lado da seleção.';
+}
 
 async function refresh(): Promise<void> {
+  try {
+    const summary = await chrome.runtime.sendMessage({ type: 'GET_PROVIDER_SUMMARY' }) as { configured?: boolean; label?: string; model?: string } | undefined;
+    providerLabel.textContent = summary?.configured
+      ? `Provedor: ${summary.label}${summary.model ? ` · ${summary.model}` : ''}`
+      : 'Provedor: não configurado (clique em “Configurar provedor e chave”).';
+  } catch {
+    providerLabel.textContent = 'Provedor: indisponível.';
+  }
+  try {
+    const commands = await chrome.commands.getAll();
+    const shortcut = commands.find((command) => command.name === 'open-assistant')?.shortcut;
+    document.querySelector('#shortcut')!.textContent = shortcut || 'não definido';
+  } catch { /* commands indisponível */ }
+
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   activeTab = tab;
   if (!tab?.id || !tab.url) {
@@ -26,14 +51,15 @@ async function refresh(): Promise<void> {
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Este tipo de página é protegido pelo Chrome.');
     activeOrigin = url.origin;
     originPattern = `${url.origin}/*`;
+    isDocs = url.hostname === 'docs.google.com';
     allowed = await chrome.permissions.contains({ origins: [originPattern] });
-    siteLabel.textContent = `Aba atual: ${url.hostname}`;
-    statusLabel.textContent = allowed
-      ? 'Permissão concedida somente para esta origem.'
-      : 'A extensão ainda não tem acesso a este site.';
-    enableButton.textContent = allowed ? 'Ativar / recarregar neste site' : 'Ativar neste site';
+    siteLabel.textContent = `Aba atual: ${isDocs ? 'Google Docs' : url.hostname}`;
+    statusLabel.textContent = allowed ? 'Ativo neste site.' : 'Ainda não ativado neste site.';
+    enableButton.textContent = allowed ? 'Recarregar neste site' : 'Ativar neste site';
     enableButton.disabled = false;
     panelButton.disabled = !allowed;
+    disableButton.hidden = !allowed;
+    if (allowed) showUsage();
   } catch (error) {
     siteLabel.textContent = tab.url;
     statusLabel.textContent = error instanceof Error ? error.message : String(error);
@@ -44,10 +70,10 @@ async function refresh(): Promise<void> {
 
 enableButton.addEventListener('click', async () => {
   if (!activeTab?.id || !originPattern) return;
-  statusLabel.textContent = 'Solicitando permissão para a origem atual…';
+  statusLabel.textContent = 'Solicitando permissão para este site…';
   const granted = allowed || await chrome.permissions.request({ origins: [originPattern] });
   if (!granted) {
-    statusLabel.textContent = 'Permissão não concedida; nenhuma leitura será feita.';
+    statusLabel.textContent = 'Permissão não concedida; nada será lido.';
     return;
   }
   const result = await chrome.runtime.sendMessage({ type: 'ENABLE_SITE', origin: activeOrigin, tabId: activeTab.id }) as { ok?: boolean; error?: string };
@@ -55,10 +81,23 @@ enableButton.addEventListener('click', async () => {
     statusLabel.textContent = result?.error ?? 'Não foi possível ativar o site.';
     return;
   }
-  statusLabel.textContent = 'Site ativado. Selecione um trecho para ver o acionador.';
-  panelButton.disabled = false;
   allowed = true;
-  enableButton.textContent = 'Ativado neste site';
+  statusLabel.textContent = isDocs ? 'Ativado. Se o documento já estava aberto há muito tempo, recarregue a aba (F5).' : 'Ativado.';
+  enableButton.textContent = 'Recarregar neste site';
+  panelButton.disabled = false;
+  disableButton.hidden = false;
+  showUsage();
+});
+
+disableButton.addEventListener('click', async () => {
+  const result = await chrome.runtime.sendMessage({ type: 'DISABLE_SITE', origin: activeOrigin }) as { ok?: boolean; error?: string };
+  statusLabel.textContent = result?.ok ? 'Desativado. Recarregue a aba para remover o botão.' : result?.error ?? 'Falha ao desativar.';
+  if (result?.ok) {
+    allowed = false;
+    disableButton.hidden = true;
+    usage.hidden = true;
+    enableButton.textContent = 'Ativar neste site';
+  }
 });
 
 panelButton.addEventListener('click', async () => {

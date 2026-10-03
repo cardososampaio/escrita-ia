@@ -1,15 +1,24 @@
 import { buildMessages } from './recipes/catalog.js';
 import { generateText, type ProviderConfig } from './providers/generate.js';
-import { isGoogleDocsSelectionCurrent, READ_GOOGLE_DOCS_SELECTION, type GoogleDocsSelectionState } from './editors/google-docs.js';
+import { getPreset, inferPresetId, type ProviderKind } from './providers/presets.js';
 import { validateGenerationRequest } from './core/generation-request.js';
 import { parseProviderBaseUrl } from './core/provider-url.js';
 import { findUniqueTextRange, getGoogleDocsDocument, applyGoogleDocsReplacement, parseGoogleDocumentId, type GoogleDocsRange } from './editors/google-docs-api.js';
 
 interface StoredProviderConfig {
-  type: ProviderConfig['type'];
+  type: ProviderKind;
   baseUrl: string;
   model: string;
+  presetId?: string;
+  rememberKey?: boolean;
 }
+
+const SESSION_KEY = 'providerApiKey';
+const PERSISTENT_KEY = 'providerApiKeyPersistent';
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+// Chaves "lembradas" ficam em storage.local: restringe esse armazenamento às páginas da extensão.
+void chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => undefined);
 
 function patternForOrigin(origin: string): string {
   const parsed = new URL(origin);
@@ -18,28 +27,25 @@ function patternForOrigin(origin: string): string {
   return `${parsed.origin}/*`;
 }
 
-async function enableSite(origin: string, tabId: number): Promise<void> {
-  const pattern = patternForOrigin(origin);
-  const tab = await chrome.tabs.get(tabId);
-  if (!tab.url || new URL(tab.url).origin !== origin) throw new Error('A aba mudou; reabra a extensão no site que deseja ativar.');
-  const allowed = await chrome.permissions.contains({ origins: [pattern] });
-  if (!allowed) throw new Error('O acesso ao site não foi autorizado pelo usuário.');
+function scriptIdForOrigin(origin: string): string {
+  return `site-${origin.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+}
 
-  const id = `site-${origin.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+async function registerOrigin(origin: string): Promise<void> {
+  const id = scriptIdForOrigin(origin);
   const registered = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
   if (registered.length === 0) {
     await chrome.scripting.registerContentScripts([{
       id,
-      matches: [pattern],
+      matches: [patternForOrigin(origin)],
       js: ['content.js'],
       runAt: 'document_idle',
       persistAcrossSessions: true
     }]);
   }
+}
 
-  const saved = await chrome.storage.local.get({ enabledOrigins: [] as string[] });
-  const enabledOrigins = Array.isArray(saved.enabledOrigins) ? saved.enabledOrigins as string[] : [];
-  if (!enabledOrigins.includes(origin)) await chrome.storage.local.set({ enabledOrigins: [...enabledOrigins, origin] });
+async function ensureContentScript(tabId: number): Promise<void> {
   try {
     await chrome.tabs.sendMessage(tabId, { type: 'PING' });
   } catch {
@@ -47,80 +53,99 @@ async function enableSite(origin: string, tabId: number): Promise<void> {
   }
 }
 
+async function enableSite(origin: string, tabId: number): Promise<void> {
+  const pattern = patternForOrigin(origin);
+  const tab = await chrome.tabs.get(tabId);
+  if (!tab.url || new URL(tab.url).origin !== origin) throw new Error('A aba mudou; reabra a extensão no site que deseja ativar.');
+  const allowed = await chrome.permissions.contains({ origins: [pattern] });
+  if (!allowed) throw new Error('O acesso ao site não foi autorizado pelo usuário.');
+  await registerOrigin(origin);
+  const saved = await chrome.storage.local.get({ enabledOrigins: [] as string[] });
+  const enabledOrigins = Array.isArray(saved.enabledOrigins) ? saved.enabledOrigins as string[] : [];
+  if (!enabledOrigins.includes(origin)) await chrome.storage.local.set({ enabledOrigins: [...enabledOrigins, origin] });
+  await ensureContentScript(tabId);
+}
+
+async function disableSite(origin: string): Promise<void> {
+  const id = scriptIdForOrigin(origin);
+  try { await chrome.scripting.unregisterContentScripts({ ids: [id] }); } catch { /* Não estava registrado. */ }
+  const saved = await chrome.storage.local.get({ enabledOrigins: [] as string[] });
+  const enabledOrigins = Array.isArray(saved.enabledOrigins) ? saved.enabledOrigins as string[] : [];
+  await chrome.storage.local.set({ enabledOrigins: enabledOrigins.filter((value) => value !== origin) });
+  try { await chrome.permissions.remove({ origins: [patternForOrigin(origin)] }); } catch { /* Permissão já removida. */ }
+}
+
 async function restoreEnabledSites(): Promise<void> {
   const saved = await chrome.storage.local.get({ enabledOrigins: [] as string[] });
   const origins = Array.isArray(saved.enabledOrigins) ? saved.enabledOrigins as string[] : [];
   for (const origin of origins) {
     try {
-      const pattern = patternForOrigin(origin);
-      if (!await chrome.permissions.contains({ origins: [pattern] })) continue;
-      const id = `site-${origin.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-      const registered = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
-      if (!registered.length) {
-        await chrome.scripting.registerContentScripts([{ id, matches: [pattern], js: ['content.js'], runAt: 'document_idle', persistAcrossSessions: true }]);
-      }
+      if (!await chrome.permissions.contains({ origins: [patternForOrigin(origin)] })) continue;
+      await registerOrigin(origin);
     } catch (error) {
       console.warn('Não foi possível restaurar a ativação de um site:', error instanceof Error ? error.message : String(error));
     }
   }
 }
 
-async function applyGoogleDocsSelection(tabId: number, message: {
-  original?: unknown;
-  replacement?: unknown;
-  beforeContext?: unknown;
-  afterContext?: unknown;
-}): Promise<void> {
-  const permissions = chrome.runtime.getManifest().permissions ?? [];
-  if (!permissions.includes('debugger')) throw new Error('Esta build não inclui a permissão debugger. Instale a build Docs experimental para testar escrita direta.');
-  if (typeof message.original !== 'string' || !message.original.trim() || message.original.length > 120_000) throw new Error('A seleção original está ausente ou excede o limite seguro.');
-  if (typeof message.replacement !== 'string' || !message.replacement.trim() || message.replacement.length > 120_000) throw new Error('A sugestão está vazia ou excede o limite seguro.');
+async function readStoredConfig(): Promise<StoredProviderConfig | undefined> {
+  const stored = await chrome.storage.local.get('providerConfig');
+  const config = stored.providerConfig as StoredProviderConfig | undefined;
+  if (!config || !['fake', 'ollama', 'openai-compatible', 'anthropic'].includes(config.type)) return undefined;
+  return config;
+}
 
-  const tab = await chrome.tabs.get(tabId);
-  if (!tab.url) throw new Error('A aba do Google Docs não está disponível.');
-  const url = new URL(tab.url);
-  if (url.hostname !== 'docs.google.com' || !url.pathname.startsWith('/document/d/')) throw new Error('O alvo não é um documento Google Docs.');
+async function readApiKey(): Promise<string | undefined> {
+  const session = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY];
+  if (typeof session === 'string' && session) return session;
+  const persistent = (await chrome.storage.local.get(PERSISTENT_KEY))[PERSISTENT_KEY];
+  return typeof persistent === 'string' && persistent ? persistent : undefined;
+}
 
-  const captured: GoogleDocsSelectionState = {
-    text: message.original,
-    beforeContext: typeof message.beforeContext === 'string' ? message.beforeContext.slice(-120) : '',
-    afterContext: typeof message.afterContext === 'string' ? message.afterContext.slice(0, 120) : ''
-  };
-  const target: chrome.debugger.Debuggee = { tabId };
-  let attached = false;
-  try {
-    await chrome.debugger.attach(target, '1.3');
-    attached = true;
-    const evaluation = await chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
-      expression: READ_GOOGLE_DOCS_SELECTION,
-      returnByValue: true,
-      awaitPromise: true
-    }) as { result?: { value?: GoogleDocsSelectionState | null }; exceptionDetails?: { text?: string } };
-    if (evaluation.exceptionDetails) throw new Error(`Não foi possível ler a seleção ativa: ${evaluation.exceptionDetails.text ?? 'erro de execução'}`);
-    const current = evaluation.result?.value;
-    if (!current || !isGoogleDocsSelectionCurrent(captured, current)) {
-      throw new Error('A seleção ou o contexto mudou, ou o Google Docs não expôs a seleção ao navegador. Nada foi aplicado.');
-    }
-    await chrome.debugger.sendCommand(target, 'Input.insertText', { text: message.replacement });
-  } finally {
-    if (attached) {
-      try { await chrome.debugger.detach(target); } catch { /* The tab may have closed during the operation. */ }
-    }
+async function resolveProviderConfig(): Promise<ProviderConfig> {
+  const config = await readStoredConfig();
+  if (!config) throw new Error('Configure um provedor de IA nas opções da extensão.');
+  if (config.type === 'fake') return { type: 'fake', baseUrl: '', model: 'demo' };
+  if (typeof config.baseUrl !== 'string' || typeof config.model !== 'string' || !config.model.trim() || config.model.length > 256) {
+    throw new Error('A configuração do provedor está malformada. Revise URL e modelo nas opções.');
   }
+  const url = parseProviderBaseUrl(config.baseUrl);
+  if (!await chrome.permissions.contains({ origins: [`${url.origin}/*`] })) {
+    throw new Error(`Autorize o acesso ao provedor (${url.origin}) nas opções da extensão.`);
+  }
+  if (config.type === 'ollama') return { type: 'ollama', baseUrl: url.toString(), model: config.model.trim() };
+  const apiKey = await readApiKey();
+  if (!apiKey && getPreset(config.presetId)?.needsKey) {
+    throw new Error('A chave de API não está configurada nesta sessão. Informe a chave nas opções (ou marque “Lembrar neste computador”).');
+  }
+  return { type: config.type, baseUrl: url.toString(), model: config.model.trim(), apiKey };
+}
+
+async function providerSummary(): Promise<{ configured: boolean; label: string; model: string; local: boolean }> {
+  const config = await readStoredConfig();
+  if (!config) return { configured: false, label: 'Sem provedor', model: '', local: false };
+  const preset = getPreset(config.presetId ?? inferPresetId(config.type, config.baseUrl));
+  let local = config.type === 'fake';
+  try { local = local || LOOPBACK.has(new URL(config.baseUrl).hostname); } catch { /* URL inválida. */ }
+  const label = config.type === 'fake' ? 'Demonstração' : preset && preset.id !== 'custom' ? preset.label : (() => {
+    try { return new URL(config.baseUrl).hostname; } catch { return 'Provedor'; }
+  })();
+  return { configured: true, label, model: config.type === 'fake' ? '' : config.model, local };
 }
 
 async function getGoogleDocsAccessToken(): Promise<string> {
   const manifest = chrome.runtime.getManifest() as unknown as { oauth2?: { client_id?: string; scopes?: string[] } };
   if (!manifest.oauth2?.client_id || !manifest.oauth2.scopes?.includes('https://www.googleapis.com/auth/documents')) {
-    throw new Error('A build não foi configurada com um OAuth Client ID do Google. Siga docs/GOOGLE_DOCS_SETUP.md e gere a extensão novamente.');
+    throw new Error('A build não foi configurada com um OAuth Client ID do Google. Siga docs/GOOGLE_DOCS_SETUP.md ou desative o modo Docs API nas opções.');
   }
+  if (!chrome.identity) throw new Error('Conceda a permissão de identidade nas opções (modo avançado Docs API).');
   try {
     const result = await chrome.identity.getAuthToken({ interactive: false });
     const token = typeof result === 'string' ? result : result.token;
     if (!token) throw new Error('token ausente');
     return token;
   } catch {
-    throw new Error('Conecte sua conta Google nas opções da extensão antes de importar ou aplicar texto no Docs.');
+    throw new Error('Conecte sua conta Google nas opções da extensão (modo avançado Docs API).');
   }
 }
 
@@ -141,33 +166,71 @@ function parseCapturedRange(raw: unknown): GoogleDocsRange {
   return { startIndex: value.startIndex, endIndex: value.endIndex, revisionId: value.revisionId, tabId: value.tabId as string | undefined };
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+async function openAssistantInTab(tab: chrome.tabs.Tab | undefined): Promise<void> {
+  if (!tab?.id || !tab.url || !/^https?:/.test(tab.url)) return;
+  try {
+    // O atalho e o menu de contexto concedem activeTab: dá para injetar mesmo em sites não ativados.
+    await ensureContentScript(tab.id);
+    await chrome.tabs.sendMessage(tab.id, { type: 'OPEN_ASSISTANT' });
+  } catch (error) {
+    console.warn('Não foi possível abrir o assistente nesta aba:', error instanceof Error ? error.message : String(error));
+  }
+}
+
+const CONTEXT_MENU_ID = 'open-assistant';
+
+chrome.runtime.onInstalled.addListener((details) => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => undefined);
   void restoreEnabledSites();
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: CONTEXT_MENU_ID, title: 'Revisar com IA', contexts: ['selection', 'editable'] });
+  });
+  if (details.reason === 'install') void chrome.runtime.openOptionsPage();
 });
 chrome.runtime.onStartup.addListener(() => { void restoreEnabledSites(); });
 
-chrome.runtime.onMessage.addListener((message: {
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === CONTEXT_MENU_ID) void openAssistantInTab(tab);
+});
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== 'open-assistant') return;
+  if (tab) {
+    void openAssistantInTab(tab);
+    return;
+  }
+  void chrome.tabs.query({ active: true, currentWindow: true }).then(([active]) => openAssistantInTab(active));
+});
+
+type RuntimeMessage = {
   type?: string;
   origin?: string;
   tabId?: number;
-  original?: unknown;
-  replacement?: unknown;
-  beforeContext?: unknown;
-  afterContext?: unknown;
   documentId?: unknown;
   selectedText?: unknown;
+  replacement?: unknown;
   capturedRange?: unknown;
-}, sender, sendResponse) => {
-  if (message.type === 'ENABLE_SITE' && message.origin && typeof message.tabId === 'number') {
-    enableSite(message.origin, message.tabId)
-      .then(() => sendResponse({ ok: true }))
-      .catch((error: unknown) => sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) }));
+};
+
+chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendResponse) => {
+  const reply = (work: Promise<unknown>, fallback: string): true => {
+    work.then(sendResponse).catch((error: unknown) => sendResponse({ ok: false, error: error instanceof Error ? error.message : fallback }));
     return true;
+  };
+  if (message.type === 'ENABLE_SITE' && message.origin && typeof message.tabId === 'number') {
+    return reply(enableSite(message.origin, message.tabId).then(() => ({ ok: true })), 'Não foi possível ativar o site.');
   }
+  if (message.type === 'DISABLE_SITE' && message.origin) {
+    return reply(disableSite(message.origin).then(() => ({ ok: true })), 'Não foi possível desativar o site.');
+  }
+  if (message.type === 'GET_PROVIDER_SUMMARY') return reply(providerSummary(), 'Falha ao ler o provedor.');
+  if (message.type === 'GET_CONTENT_SETTINGS') {
+    return reply(chrome.storage.local.get({ docsApiMode: false }).then((value) => ({ docsApiMode: Boolean(value.docsApiMode) })), 'Falha ao ler as preferências.');
+  }
+  if (message.type === 'OPEN_OPTIONS') return reply(chrome.runtime.openOptionsPage().then(() => ({ ok: true })), 'Falha ao abrir as opções.');
   if (message.type === 'CAPTURE_GOOGLE_DOCS') {
-    void (async () => {
-      if (typeof message.documentId !== 'string' || typeof message.selectedText !== 'string') throw new Error('Cole a seleção do Google Docs antes de importar.');
+    return reply((async () => {
+      if (typeof message.documentId !== 'string' || typeof message.selectedText !== 'string') throw new Error('Copie a seleção do Google Docs antes de continuar.');
       verifyDocsRequestOrigin(sender, message.documentId);
       if (message.selectedText.length > 120_000 || !message.selectedText.trim()) throw new Error('O trecho está vazio ou excede o limite de 120.000 caracteres.');
       if (!await chrome.permissions.contains({ origins: ['https://docs.googleapis.com/*'] })) throw new Error('Autorize o acesso à API do Google Docs nas opções da extensão.');
@@ -178,45 +241,31 @@ chrome.runtime.onMessage.addListener((message: {
         const explanations: Record<typeof located.reason, string> = {
           'invalid-selection': 'A seleção está vazia ou excede o limite seguro.',
           unavailable: 'O documento não forneceu uma revisão verificável.',
-          'not-found': 'O texto copiado não foi encontrado exatamente no documento. Copie novamente a seleção, incluindo as quebras de linha.',
+          'not-found': 'O texto copiado não foi encontrado exatamente no documento.',
           ambiguous: 'O texto aparece mais de uma vez no documento. Nada será aplicado para evitar alterar a ocorrência errada.',
-          'unsupported-boundary': 'A seleção termina numa quebra estrutural que esta versão não substitui com segurança.'
+          'unsupported-boundary': 'A seleção termina numa quebra estrutural que o modo Docs API não substitui com segurança.'
         };
         throw new Error(explanations[located.reason]);
       }
       const doc = document as { title?: unknown };
       return { ok: true, documentId: message.documentId, capturedRange: located.range, title: typeof doc.title === 'string' ? doc.title : '' };
-    })().then(sendResponse).catch((error: unknown) => sendResponse({ ok: false, error: error instanceof Error ? error.message : 'Falha ao importar a seleção do Google Docs.' }));
-    return true;
+    })(), 'Falha ao localizar a seleção pela Docs API.');
   }
   if (message.type === 'APPLY_GOOGLE_DOCS_API') {
-    void (async () => {
+    return reply((async () => {
       if (typeof message.documentId !== 'string' || typeof message.selectedText !== 'string' || typeof message.replacement !== 'string') throw new Error('A solicitação de aplicação está incompleta.');
       verifyDocsRequestOrigin(sender, message.documentId);
       if (!await chrome.permissions.contains({ origins: ['https://docs.googleapis.com/*'] })) throw new Error('Autorize o acesso à API do Google Docs nas opções da extensão.');
       const token = await getGoogleDocsAccessToken();
-      const capturedRange = parseCapturedRange(message.capturedRange);
       await applyGoogleDocsReplacement({
         documentId: message.documentId,
         selectedText: message.selectedText,
         replacement: message.replacement,
-        capturedRange,
+        capturedRange: parseCapturedRange(message.capturedRange),
         accessToken: token
       });
       return { ok: true };
-    })().then(sendResponse).catch((error: unknown) => sendResponse({ ok: false, error: error instanceof Error ? error.message : 'Não foi possível aplicar a revisão ao Google Docs.' }));
-    return true;
-  }
-  if (message.type === 'APPLY_GOOGLE_DOCS') {
-    const tabId = sender.tab?.id;
-    if (typeof tabId !== 'number') {
-      sendResponse({ ok: false, error: 'Não foi possível identificar a aba do documento.' });
-      return false;
-    }
-    applyGoogleDocsSelection(tabId, message)
-      .then(() => sendResponse({ ok: true }))
-      .catch((error: unknown) => sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) }));
-    return true;
+    })(), 'Não foi possível aplicar a revisão ao Google Docs.');
   }
   return false;
 });
@@ -241,43 +290,19 @@ chrome.runtime.onConnect.addListener((port) => {
     try {
       const request = validateGenerationRequest(message);
       send({ type: 'status', text: 'Lendo configuração do provedor…' });
-      const stored = await chrome.storage.local.get('providerConfig');
-      const config = stored.providerConfig as StoredProviderConfig | undefined;
-      if (!config || !['fake', 'ollama', 'openai-compatible'].includes(config.type)) {
-        throw new Error('Configure um provedor válido nas opções da extensão.');
-      }
-      let providerConfig: ProviderConfig;
-      if (config.type === 'fake') {
-        providerConfig = { type: 'fake', baseUrl: '', model: 'demo' };
-      } else {
-        if (typeof config.baseUrl !== 'string' || typeof config.model !== 'string' || !config.model.trim() || config.model.length > 256) {
-          throw new Error('A configuração do provedor está malformada. Revise URL e nome do modelo nas opções.');
-        }
-        const url = parseProviderBaseUrl(config.baseUrl);
-        const originPattern = `${url.origin}/*`;
-        if (!await chrome.permissions.contains({ origins: [originPattern] })) {
-          throw new Error(`Autorize o acesso ao provedor (${url.origin}) nas opções da extensão.`);
-        }
-        if (config.type === 'ollama') {
-          providerConfig = { type: 'ollama', baseUrl: url.toString(), model: config.model.trim() };
-        } else {
-          const storedKey = (await chrome.storage.session.get('providerApiKey')).providerApiKey;
-          providerConfig = {
-            type: 'openai-compatible',
-            baseUrl: url.toString(),
-            model: config.model.trim(),
-            apiKey: typeof storedKey === 'string' ? storedKey : undefined
-          };
-        }
-      }
+      const providerConfig = await resolveProviderConfig();
       const messages = buildMessages(request.recipeId, request.input);
+      send({ type: 'status', text: 'Aguardando o modelo…' });
       const text = await generateText(providerConfig, messages, {
         signal: controller.signal,
         onToken: (token) => { if (!send({ type: 'token', token })) controller.abort(); }
       });
       send({ type: 'done', text });
     } catch (error) {
-      if (!controller.signal.aborted) send({ type: 'error', error: error instanceof Error ? error.message : String(error) });
+      if (!controller.signal.aborted) {
+        const text = error instanceof Error ? error.message : String(error);
+        send({ type: 'error', error: /Failed to fetch|NetworkError/i.test(text) ? 'Não foi possível conectar ao provedor. Verifique a URL, a conexão e se o serviço está ativo.' : text });
+      }
     } finally {
       busy = false;
     }

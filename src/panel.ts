@@ -1,5 +1,6 @@
 import { configurePdfWorker, extractPdfFile } from './extractors/pdf.js';
-import type { RecipeId } from './recipes/catalog.js';
+import { listMenuRecipes, type RecipeId } from './recipes/catalog.js';
+import { extractRevisedText } from './recipes/output.js';
 
 const status = document.querySelector<HTMLParagraphElement>('#status')!;
 const titleField = document.querySelector<HTMLInputElement>('#source-title')!;
@@ -11,6 +12,8 @@ const generateButton = document.querySelector<HTMLButtonElement>('#generate')!;
 const copyButton = document.querySelector<HTMLButtonElement>('#copy-result')!;
 const fileInput = document.querySelector<HTMLInputElement>('#pdf-file')!;
 let sourceUrl = '';
+recipeField.replaceChildren(...listMenuRecipes().map((recipe) => new Option(recipe.label, recipe.id)));
+recipeField.value = 'summarize';
 let activePort: chrome.runtime.Port | null = null;
 
 function preservedSourceNotice(): string {
@@ -101,7 +104,8 @@ function startGeneration(): void {
       if (message.type === 'token' && message.token) resultField.value += message.token;
       if (message.type === 'done') {
         completed = true;
-        resultField.value = message.text ?? resultField.value;
+        const raw = message.text ?? resultField.value;
+        resultField.value = raw.includes('<revisao>') ? extractRevisedText(raw).text : raw;
         status.textContent = 'Resposta pronta. Revise; a fonte não foi alterada.';
         copyButton.disabled = !resultField.value;
         generateButton.disabled = false;

@@ -178,7 +178,7 @@ export function applyReplacement(snapshot: SelectionSnapshot, replacement: strin
   }
 
   if (snapshot.kind === 'google-docs') {
-    return { applied: false, reason: 'A seleção do Google Docs só pode ser aplicada pelo adapter experimental com chrome.debugger, depois de validar o texto e o contexto atuais.', undoPreserved: false };
+    return { applied: false, reason: 'No Google Docs, a substituição é feita pelo adapter próprio do Docs (copiar com Ctrl+C e “Substituir no Docs”).', undoPreserved: false };
   }
   return { applied: false, reason: 'Esta página permite revisar e copiar a sugestão, mas não é um editor que a extensão possa alterar com segurança.', undoPreserved: false };
 }

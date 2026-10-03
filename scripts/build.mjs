@@ -27,6 +27,7 @@ await build({
   logLevel: 'info'
 });
 
+await cp(resolve(root, 'icons'), resolve(dist, 'icons'), { recursive: true });
 for (const file of ['manifest.json', 'popup.html', 'popup.css', 'panel.html', 'panel.css', 'options.html', 'options.css', 'LICENSE', 'README.md', 'THIRD_PARTY_REVIEW.md', 'THIRD_PARTY_NOTICES.md']) {
   await cp(resolve(root, file), resolve(dist, file));
 }
@@ -74,10 +75,10 @@ if (googleOAuthClientId) {
   if (!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleOAuthClientId)) {
     throw new Error('GOOGLE_OAUTH_CLIENT_ID não parece um Client ID do Google OAuth.');
   }
-  if (!manifest.permissions?.includes('identity')) throw new Error('A permissão identity é necessária para habilitar a integração Docs.');
+  if (!manifest.optional_permissions?.includes('identity')) throw new Error('A permissão opcional identity é necessária para o modo Docs API.');
   manifest.oauth2 = { client_id: googleOAuthClientId, scopes: ['https://www.googleapis.com/auth/documents'] };
 }
 if (!manifest.version || !manifest.name) throw new Error('Manifesto incompleto: name/version são obrigatórios.');
 if (manifest.minimum_chrome_version !== '125') throw new Error('A versão mínima precisa permanecer alinhada ao PDF.js legacy (Chrome 125+).');
 await writeFile(resolve(dist, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`Build concluído: ${dist}${googleOAuthClientId ? ' (Google Docs OAuth configurado)' : ' (Google Docs API indisponível sem GOOGLE_OAUTH_CLIENT_ID)'}`);
+console.log(`Build concluído: ${dist}${googleOAuthClientId ? ' (modo avançado Docs API disponível)' : ''}`);

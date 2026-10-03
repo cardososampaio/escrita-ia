@@ -1,224 +1,291 @@
-import { decideApiKeyAction } from './core/provider-key.js';
+import { decideApiKeyAction, providerUsesKey } from './core/provider-key.js';
 import { parseProviderBaseUrl } from './core/provider-url.js';
 import { saveProviderSettings, type ProviderSettingsConfig, type ProviderSettingsStorage } from './core/provider-settings.js';
-import { probeProvider } from './providers/probe.js';
 import type { ProviderConfig } from './providers/generate.js';
+import { getPreset, inferPresetId, PROVIDER_PRESETS, type ProviderPreset } from './providers/presets.js';
+import { probeProvider } from './providers/probe.js';
 
-export {};
-
-type Config = ProviderSettingsConfig;
-
-const form = document.querySelector<HTMLFormElement>('#settings')!;
-const provider = document.querySelector<HTMLSelectElement>('#provider')!;
-const baseUrl = document.querySelector<HTMLInputElement>('#base-url')!;
-const model = document.querySelector<HTMLInputElement>('#model')!;
-const networkFields = document.querySelector<HTMLDivElement>('#network-fields')!;
-const apiKey = document.querySelector<HTMLInputElement>('#api-key')!;
-const keyFields = document.querySelector<HTMLDivElement>('#key-fields')!;
-const keyState = document.querySelector<HTMLParagraphElement>('#key-state')!;
-const status = document.querySelector<HTMLParagraphElement>('#status')!;
-const testProviderButton = document.querySelector<HTMLButtonElement>('#test-provider')!;
-const testStatus = document.querySelector<HTMLParagraphElement>('#test-status')!;
-const clearKeyButton = document.querySelector<HTMLButtonElement>('#clear-key')!;
-const docsConnectButton = document.querySelector<HTMLButtonElement>('#docs-connect')!;
-const docsStatus = document.querySelector<HTMLParagraphElement>('#docs-status')!;
+const SESSION_KEY = 'providerApiKey';
+const PERSISTENT_KEY = 'providerApiKeyPersistent';
 const DOCS_SCOPE = 'https://www.googleapis.com/auth/documents';
 
-function docsOAuthSettings(): { client_id?: string; scopes?: string[] } | undefined {
-  return (chrome.runtime.getManifest() as unknown as { oauth2?: { client_id?: string; scopes?: string[] } }).oauth2;
+const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
+const form = $<HTMLFormElement>('#settings');
+const presetField = $<HTMLSelectElement>('#preset');
+const baseUrl = $<HTMLInputElement>('#base-url');
+const baseUrlHint = $<HTMLParagraphElement>('#base-url-hint');
+const model = $<HTMLInputElement>('#model');
+const modelList = $<HTMLDataListElement>('#model-list');
+const networkFields = $<HTMLDivElement>('#network-fields');
+const keyFields = $<HTMLDivElement>('#key-fields');
+const apiKey = $<HTMLInputElement>('#api-key');
+const keyState = $<HTMLParagraphElement>('#key-state');
+const keyHelp = $<HTMLAnchorElement>('#key-help');
+const rememberKey = $<HTMLInputElement>('#remember-key');
+const clearKeyButton = $<HTMLButtonElement>('#clear-key');
+const listModelsButton = $<HTMLButtonElement>('#list-models');
+const testButton = $<HTMLButtonElement>('#test-provider');
+const status = $<HTMLParagraphElement>('#status');
+const docsApiMode = $<HTMLInputElement>('#docs-api-mode');
+const docsConnectButton = $<HTMLButtonElement>('#docs-connect');
+const docsStatus = $<HTMLParagraphElement>('#docs-status');
+
+let savedConfig: ProviderSettingsConfig | undefined;
+let currentPreset: ProviderPreset = getPreset('openai')!;
+
+function setStatus(text: string, kind: 'info' | 'ok' | 'error' = 'info'): void {
+  status.textContent = text;
+  status.classList.toggle('error', kind === 'error');
+  status.classList.toggle('ok', kind === 'ok');
 }
 
-function googleTokenValue(result: string | { token?: string }): string {
-  return typeof result === 'string' ? result : result.token ?? '';
+async function readStoredKey(): Promise<{ key: string | undefined; remembered: boolean }> {
+  const session = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY];
+  if (typeof session === 'string' && session) return { key: session, remembered: false };
+  const persistent = (await chrome.storage.local.get(PERSISTENT_KEY))[PERSISTENT_KEY];
+  if (typeof persistent === 'string' && persistent) return { key: persistent, remembered: true };
+  return { key: undefined, remembered: false };
+}
+
+const settingsStorage: ProviderSettingsStorage = {
+  readApiKey: async () => (await readStoredKey()).key,
+  writeApiKey: async (key, remember) => {
+    if (remember) await chrome.storage.local.set({ [PERSISTENT_KEY]: key });
+    else await chrome.storage.session.set({ [SESSION_KEY]: key });
+  },
+  clearApiKey: async () => {
+    await chrome.storage.session.remove(SESSION_KEY);
+    await chrome.storage.local.remove(PERSISTENT_KEY);
+  },
+  writeConfig: async (config) => { await chrome.storage.local.set({ providerConfig: config }); }
+};
+
+async function refreshKeyState(): Promise<void> {
+  const { key, remembered } = await readStoredKey();
+  keyState.textContent = key
+    ? `Uma chave está salva ${remembered ? 'neste computador' : 'nesta sessão do navegador'} (termina em …${key.slice(-4)}). Deixe o campo vazio para mantê-la.`
+    : 'Nenhuma chave salva.';
+}
+
+function applyPreset(preset: ProviderPreset, keepValues: boolean): void {
+  const previous = currentPreset;
+  currentPreset = preset;
+  const isFake = preset.kind === 'fake';
+  networkFields.hidden = isFake;
+  baseUrl.required = !isFake;
+  model.required = !isFake;
+  keyFields.hidden = !providerUsesKey(preset.kind);
+  baseUrl.readOnly = !['custom', 'ollama', 'lmstudio'].includes(preset.id);
+  baseUrlHint.textContent = preset.id === 'custom'
+    ? 'Informe a URL base de um serviço compatível com a API da OpenAI (termina normalmente em /v1).'
+    : preset.kind === 'ollama' ? 'Ollama precisa estar rodando. Se aparecer erro 403, inicie-o com OLLAMA_ORIGINS=chrome-extension://*.'
+    : baseUrl.readOnly ? 'Preenchida automaticamente para este provedor.' : '';
+  if (preset.keyHelpUrl) {
+    keyHelp.href = preset.keyHelpUrl;
+    keyHelp.hidden = false;
+  } else {
+    keyHelp.hidden = true;
+  }
+  if (keepValues) return;
+  baseUrl.value = preset.baseUrl;
+  if (!model.value.trim() || model.value === previous.modelHint || previous.id !== preset.id) model.value = preset.modelHint;
+  modelList.replaceChildren();
+}
+
+function formConfig(): ProviderConfig {
+  if (currentPreset.kind === 'fake') return { type: 'fake', baseUrl: '', model: 'demo' };
+  const parsed = parseProviderBaseUrl(baseUrl.value.trim());
+  const selectedModel = model.value.trim();
+  if (!selectedModel) throw new Error('Informe o ID do modelo (ou use “Listar modelos”).');
+  const base = parsed.toString().replace(/\/$/, '');
+  if (currentPreset.kind === 'ollama') return { type: 'ollama', baseUrl: base, model: selectedModel };
+  return { type: currentPreset.kind as 'openai-compatible' | 'anthropic', baseUrl: base, model: selectedModel };
+}
+
+async function keyForRequests(config: ProviderConfig): Promise<string | undefined> {
+  const entered = apiKey.value.trim();
+  if (entered) return entered;
+  if (savedConfig && savedConfig.type === config.type && savedConfig.baseUrl === config.baseUrl) return (await readStoredKey()).key;
+  return undefined;
+}
+
+async function probe(listOnly: boolean): Promise<void> {
+  const button = listOnly ? listModelsButton : testButton;
+  button.disabled = true;
+  setStatus('Consultando o provedor (nenhum texto seu é enviado)…');
+  try {
+    let config: ProviderConfig;
+    if (currentPreset.kind === 'fake') {
+      config = { type: 'fake', baseUrl: '', model: 'demo' };
+    } else {
+      const parsed = parseProviderBaseUrl(baseUrl.value.trim());
+      const granted = await chrome.permissions.request({ origins: [`${parsed.origin}/*`] });
+      if (!granted) {
+        setStatus('Permissão de acesso ao provedor não concedida; nada foi enviado.', 'error');
+        return;
+      }
+      const base = parsed.toString().replace(/\/$/, '');
+      const kind = currentPreset.kind;
+      const modelId = model.value.trim() || currentPreset.modelHint || 'model';
+      if (kind === 'ollama') {
+        config = { type: 'ollama', baseUrl: base, model: modelId };
+      } else {
+        const keyed = { type: kind as 'openai-compatible' | 'anthropic', baseUrl: base, model: modelId };
+        const key = await keyForRequests(keyed);
+        if (currentPreset.needsKey && !key) {
+          setStatus('Informe a chave de API antes de consultar este provedor.', 'error');
+          return;
+        }
+        config = { ...keyed, apiKey: key };
+      }
+    }
+    const result = await probeProvider(config);
+    if (result.models?.length) {
+      modelList.replaceChildren(...result.models.slice(0, 500).map((id) => new Option(id, id)));
+      if (listOnly && !model.value.trim()) model.value = result.models[0]!;
+    }
+    if (listOnly) {
+      setStatus(result.models?.length
+        ? `${result.models.length} modelo(s) disponível(is). Clique no campo “Modelo” para escolher.`
+        : result.message, result.models?.length ? 'ok' : 'info');
+      if (result.models?.length) model.focus();
+    } else {
+      setStatus(result.message, result.modelListed === false ? 'error' : 'ok');
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : 'Falha ao consultar o provedor.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function save(event: SubmitEvent): Promise<void> {
+  event.preventDefault();
+  let config: ProviderSettingsConfig;
+  try {
+    const parsed = formConfig();
+    config = { type: parsed.type, baseUrl: parsed.baseUrl, model: parsed.model, presetId: currentPreset.id, rememberKey: rememberKey.checked };
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), 'error');
+    return;
+  }
+  if (config.type !== 'fake') {
+    const origin = new URL(config.baseUrl).origin;
+    setStatus(`Solicitando permissão somente para ${origin}…`);
+    const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
+    if (!granted) {
+      setStatus('Permissão não concedida; a configuração não foi salva.', 'error');
+      return;
+    }
+  }
+  const keyAction = decideApiKeyAction(savedConfig, config, apiKey.value);
+  if (currentPreset.needsKey && keyAction !== 'replace' && keyAction !== 'keep') {
+    setStatus('Informe a chave de API deste provedor.', 'error');
+    apiKey.focus();
+    return;
+  }
+  const previousRemember = (await readStoredKey()).remembered;
+  try {
+    await saveProviderSettings(settingsStorage, config, keyAction, apiKey.value, previousRemember);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), 'error');
+    return;
+  }
+  savedConfig = config;
+  apiKey.value = '';
+  await refreshKeyState();
+  setStatus(config.type === 'fake'
+    ? 'Modo de demonstração salvo: nenhuma IA será consultada e nenhum texto sairá do navegador.'
+    : `Salvo. Provedor: ${currentPreset.label} · ${config.model}.`, 'ok');
 }
 
 async function refreshDocsStatus(): Promise<void> {
-  const oauth = docsOAuthSettings();
+  const oauth = (chrome.runtime.getManifest() as unknown as { oauth2?: { client_id?: string; scopes?: string[] } }).oauth2;
+  const stored = await chrome.storage.local.get({ docsApiMode: false });
+  docsApiMode.checked = Boolean(stored.docsApiMode);
   if (!oauth?.client_id || !oauth.scopes?.includes(DOCS_SCOPE)) {
-    docsStatus.textContent = 'Docs API não habilitada nesta build. Gere-a com GOOGLE_OAUTH_CLIENT_ID conforme docs/GOOGLE_DOCS_SETUP.md.';
+    docsApiMode.disabled = true;
+    docsConnectButton.disabled = true;
+    docsStatus.textContent = 'Indisponível nesta build (sem OAuth Client ID). O modo padrão funciona sem isso.';
+    return;
+  }
+  const hasIdentity = await chrome.permissions.contains({ permissions: ['identity'], origins: ['https://docs.googleapis.com/*'] });
+  if (!hasIdentity || !chrome.identity) {
+    docsStatus.textContent = 'Conta Google não conectada.';
     return;
   }
   try {
-    const granted = await chrome.permissions.contains({ origins: ['https://docs.googleapis.com/*'] });
-    if (!granted) {
-      docsStatus.textContent = 'A autorização da API ainda não foi concedida.';
-      return;
-    }
-    const token = googleTokenValue(await chrome.identity.getAuthToken({ interactive: false }));
-    docsStatus.textContent = token ? 'Conta Google conectada nesta sessão.' : 'Conecte sua conta para habilitar o fluxo direto.';
+    const result = await chrome.identity.getAuthToken({ interactive: false });
+    const token = typeof result === 'string' ? result : result.token;
+    docsStatus.textContent = token ? 'Conta Google conectada.' : 'Conta Google não conectada.';
   } catch {
-    docsStatus.textContent = 'Conecte sua conta Google para habilitar o fluxo direto.';
+    docsStatus.textContent = 'Conta Google não conectada.';
   }
 }
 
-async function connectGoogleDocs(): Promise<void> {
-  const oauth = docsOAuthSettings();
-  if (!oauth?.client_id || !oauth.scopes?.includes(DOCS_SCOPE)) {
-    docsStatus.textContent = 'Esta build ainda não tem OAuth do Google configurado. Consulte docs/GOOGLE_DOCS_SETUP.md.';
-    return;
-  }
+async function connectGoogle(): Promise<void> {
   docsConnectButton.disabled = true;
-  docsStatus.textContent = 'Solicitando autorização para Google Docs…';
+  docsStatus.textContent = 'Solicitando autorização…';
   try {
-    const granted = await chrome.permissions.request({ origins: ['https://docs.googleapis.com/*'] });
-    if (!granted) {
-      docsStatus.textContent = 'Acesso à API recusado; nenhuma solicitação de documento será feita.';
+    const granted = await chrome.permissions.request({ permissions: ['identity'], origins: ['https://docs.googleapis.com/*'] });
+    if (!granted || !chrome.identity) {
+      docsStatus.textContent = 'Autorização recusada; o modo avançado continuará desligado.';
       return;
     }
-    const token = googleTokenValue(await chrome.identity.getAuthToken({ interactive: true }));
-    docsStatus.textContent = token ? 'Conta Google conectada. Você ainda precisará colar a seleção do Docs na extensão.' : 'O Google não retornou uma autorização. Tente novamente.';
+    const result = await chrome.identity.getAuthToken({ interactive: true });
+    const token = typeof result === 'string' ? result : result.token;
+    docsStatus.textContent = token ? 'Conta Google conectada.' : 'O Google não retornou uma autorização.';
   } catch {
-    docsStatus.textContent = 'Não foi possível conectar. Confira OAuth Client ID, Google Docs API e a conta autorizada.';
+    docsStatus.textContent = 'Não foi possível conectar. Confira o OAuth Client ID, a Docs API e a conta usada.';
   } finally {
     docsConnectButton.disabled = false;
   }
 }
 
-docsConnectButton.addEventListener('click', () => { void connectGoogleDocs(); });
-
-const settingsStorage: ProviderSettingsStorage = {
-  readApiKey: async () => (await chrome.storage.session.get('providerApiKey')).providerApiKey,
-  writeApiKey: async (key) => { await chrome.storage.session.set({ providerApiKey: key }); },
-  clearApiKey: async () => { await chrome.storage.session.remove('providerApiKey'); },
-  writeConfig: async (config) => { await chrome.storage.local.set({ providerConfig: config }); }
-};
-
-function updateProviderFields(): void {
-  const isOpenAI = provider.value === 'openai-compatible';
-  const isFake = provider.value === 'fake';
-  keyFields.hidden = !isOpenAI;
-  networkFields.hidden = isFake;
-  baseUrl.required = !isFake;
-  model.required = !isFake;
-  if (isFake) {
-    baseUrl.value = '';
-    model.value = 'demo';
-    return;
-  }
-  if (provider.value === 'ollama' && (!baseUrl.value || baseUrl.value.startsWith('https://api.openai.com'))) baseUrl.value = 'http://127.0.0.1:11434';
-  if (isOpenAI && (!baseUrl.value || baseUrl.value.includes('11434'))) baseUrl.value = 'https://api.openai.com/v1';
-}
-
-async function testProviderConnection(): Promise<void> {
-  testProviderButton.disabled = true;
-  testStatus.textContent = 'Testando endpoint sem enviar texto de usuário…';
-  try {
-    if (provider.value === 'fake') {
-      const result = await probeProvider({ type: 'fake', baseUrl: '', model: 'demo' });
-      testStatus.textContent = result.message;
-      return;
-    }
-    const parsed = parseProviderBaseUrl(baseUrl.value.trim());
-    const selectedModel = model.value.trim();
-    if (!selectedModel) throw new Error('Informe o ID exato do modelo antes de testar.');
-    const granted = await chrome.permissions.request({ origins: [`${parsed.origin}/*`] });
-    if (!granted) {
-      testStatus.textContent = 'Permissão não concedida; nenhuma requisição foi enviada.';
-      return;
-    }
-
-    let config: ProviderConfig;
-    if (provider.value === 'ollama') {
-      config = { type: 'ollama', baseUrl: parsed.toString(), model: selectedModel };
-    } else {
-      let key = apiKey.value.trim();
-      if (!key) {
-        const saved = await chrome.storage.local.get('providerConfig');
-        const savedConfig = saved.providerConfig as Config | undefined;
-        const savedKey = (await chrome.storage.session.get('providerApiKey')).providerApiKey;
-        if (savedConfig?.type === 'openai-compatible' && savedConfig.baseUrl.replace(/\/$/, '') === parsed.toString().replace(/\/$/, '') && typeof savedKey === 'string') key = savedKey;
-      }
-      config = { type: 'openai-compatible', baseUrl: parsed.toString(), model: selectedModel, apiKey: key || undefined };
-    }
-    const result = await probeProvider(config);
-    testStatus.textContent = result.message;
-  } catch (error) {
-    testStatus.textContent = error instanceof Error ? error.message : 'Falha ao testar o endpoint.';
-  } finally {
-    testProviderButton.disabled = false;
-  }
-}
-
-testProviderButton.addEventListener('click', () => { void testProviderConnection(); });
-
-async function refresh(): Promise<void> {
-  const saved = await chrome.storage.local.get('providerConfig');
-  const config = saved.providerConfig as Config | undefined;
-  if (config) {
-    provider.value = config.type;
-    baseUrl.value = config.baseUrl;
-    model.value = config.model;
+async function init(): Promise<void> {
+  presetField.replaceChildren(...PROVIDER_PRESETS.map((preset) => new Option(preset.label, preset.id)));
+  const stored = await chrome.storage.local.get('providerConfig');
+  savedConfig = stored.providerConfig as ProviderSettingsConfig | undefined;
+  if (savedConfig) {
+    const preset = getPreset(savedConfig.presetId ?? inferPresetId(savedConfig.type, savedConfig.baseUrl)) ?? getPreset('custom')!;
+    presetField.value = preset.id;
+    applyPreset(preset, true);
+    baseUrl.value = savedConfig.baseUrl;
+    model.value = savedConfig.model;
+    rememberKey.checked = (await readStoredKey()).remembered || Boolean(savedConfig.rememberKey);
   } else {
-    baseUrl.value = 'http://127.0.0.1:11434';
+    presetField.value = 'openai';
+    applyPreset(getPreset('openai')!, false);
+    setStatus('Escolha um provedor, cole sua chave e salve. Para testar a interface sem IA, use “Demonstração”.');
   }
-  const key = (await chrome.storage.session.get('providerApiKey')).providerApiKey;
-  keyState.textContent = key ? 'Uma chave está configurada para esta sessão. O valor não é exibido.' : 'Nenhuma chave está configurada nesta sessão.';
-  updateProviderFields();
+  await refreshKeyState();
+  try {
+    const commands = await chrome.commands.getAll();
+    const shortcut = commands.find((command) => command.name === 'open-assistant')?.shortcut;
+    $<HTMLElement>('#shortcut').textContent = shortcut || 'não definido';
+  } catch { /* commands indisponível */ }
+  await refreshDocsStatus();
 }
 
-provider.addEventListener('change', updateProviderFields);
+presetField.addEventListener('change', () => {
+  const preset = getPreset(presetField.value);
+  if (preset) applyPreset(preset, false);
+  setStatus('');
+});
+listModelsButton.addEventListener('click', () => { void probe(true); });
+testButton.addEventListener('click', () => { void probe(false); });
+form.addEventListener('submit', (event) => { void save(event); });
 clearKeyButton.addEventListener('click', async () => {
-  try {
-    await settingsStorage.clearApiKey();
-    apiKey.value = '';
-    keyState.textContent = 'Chave removida desta sessão.';
-  } catch {
-    status.textContent = 'Não foi possível remover a chave desta sessão. A configuração não foi alterada.';
-  }
+  await settingsStorage.clearApiKey();
+  apiKey.value = '';
+  await refreshKeyState();
+  setStatus('Chave removida.', 'ok');
 });
-
-form.addEventListener('submit', async (event) => {
+docsApiMode.addEventListener('change', () => { void chrome.storage.local.set({ docsApiMode: docsApiMode.checked }); });
+docsConnectButton.addEventListener('click', () => { void connectGoogle(); });
+$<HTMLAnchorElement>('#shortcuts-link').addEventListener('click', (event) => {
   event.preventDefault();
-  status.textContent = '';
-  if (provider.value === 'fake') {
-    const config: Config = { type: 'fake', baseUrl: '', model: 'demo' };
-    try {
-      await saveProviderSettings(settingsStorage, config, 'remove', '');
-      keyState.textContent = 'Nenhuma chave está configurada nesta sessão.';
-      status.textContent = 'Modo de demonstração salvo. Nenhuma IA será consultada e nenhum texto sairá do navegador.';
-    } catch (error) {
-      status.textContent = error instanceof Error ? error.message : String(error);
-    }
-    return;
-  }
-
-  let parsed: URL;
-  try {
-    parsed = parseProviderBaseUrl(baseUrl.value.trim());
-    if (!model.value.trim()) throw new Error('Informe o ID exato do modelo no provedor.');
-  } catch (error) {
-    status.textContent = error instanceof Error ? error.message : String(error);
-    return;
-  }
-  const originPattern = `${parsed.origin}/*`;
-  status.textContent = `Solicitando permissão somente para ${parsed.origin}…`;
-  const granted = await chrome.permissions.request({ origins: [originPattern] });
-  if (!granted) {
-    status.textContent = 'Permissão não concedida; a configuração não foi salva.';
-    return;
-  }
-
-  const config: Config = { type: provider.value as 'ollama' | 'openai-compatible', baseUrl: parsed.toString().replace(/\/$/, ''), model: model.value.trim() };
-  const saved = await chrome.storage.local.get('providerConfig');
-  const previousConfig = saved.providerConfig as Config | undefined;
-  const keyAction = decideApiKeyAction(previousConfig, config, apiKey.value);
-  try {
-    await saveProviderSettings(settingsStorage, config, keyAction, apiKey.value);
-  } catch (error) {
-    status.textContent = error instanceof Error ? error.message : String(error);
-    return;
-  }
-  if (keyAction === 'replace') apiKey.value = '';
-  if (config.type === 'openai-compatible') {
-    const hasSessionKey = Boolean((await chrome.storage.session.get('providerApiKey')).providerApiKey);
-    keyState.textContent = hasSessionKey
-      ? 'Uma chave está configurada para esta sessão. O valor não é exibido.'
-      : 'Nenhuma chave está configurada nesta sessão. Se o endpoint exigir autenticação, informe uma chave.';
-  } else {
-    keyState.textContent = 'Ollama não utiliza chave nesta configuração.';
-  }
-  status.textContent = 'Configuração salva. O texto só será enviado quando você iniciar uma tarefa.';
+  void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
 });
 
-void refresh();
-void refreshDocsStatus();
+void init();

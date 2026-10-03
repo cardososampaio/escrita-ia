@@ -2,20 +2,27 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = process.cwd();
-const stable = JSON.parse(readFileSync(resolve(root, 'manifest.json'), 'utf8')) as { permissions: string[] };
-const docsExperimental = JSON.parse(readFileSync(resolve(root, 'manifest.docs-experimental.json'), 'utf8')) as {
-  name: string;
+const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'manifest.json'), 'utf8')) as {
   permissions: string[];
+  optional_permissions?: string[];
+  host_permissions?: string[];
+  commands?: Record<string, unknown>;
 };
 
 describe('extension manifest permission boundary', () => {
-  it('keeps debugger out of the stable build', () => {
-    expect(stable.permissions).not.toContain('debugger');
+  it('requests only the minimal stable permission set', () => {
+    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'clipboardWrite', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
   });
 
-  it('adds only debugger to the experimental Docs build', () => {
-    expect(docsExperimental.name).toContain('experimental');
-    expect(docsExperimental.permissions).toEqual([...stable.permissions, 'debugger']);
+  it('keeps high-power and account permissions out of the default install', () => {
+    expect(manifest.permissions).not.toContain('debugger');
+    expect(manifest.permissions).not.toContain('clipboardRead');
+    expect(manifest.permissions).not.toContain('identity');
+    expect(manifest.optional_permissions).toEqual(['identity']);
+    expect(manifest.host_permissions).toBeUndefined();
+  });
+
+  it('declares the keyboard shortcut for the assistant', () => {
+    expect(manifest.commands).toHaveProperty('open-assistant');
   });
 });

@@ -31,6 +31,32 @@ describe('saveProviderSettings', () => {
 
     await expect(saveProviderSettings(storage, nextConfig, 'replace', 'new-session-key')).rejects.toThrow(/não foi possível salvar/i);
 
-    expect(storage.events).toEqual(['key:new-session-key', 'config-failed', 'key:previous-session-key']);
+    expect(storage.events).toEqual(['clear-key', 'key:new-session-key', 'config-failed', 'key:previous-session-key']);
+  });
+});
+
+describe('saveProviderSettings key persistence', () => {
+  it('moves an unchanged key to persistent storage when the user opts in', async () => {
+    const writes: Array<[string, boolean]> = [];
+    const storage: ProviderSettingsStorage = {
+      readApiKey: async () => 'kept-key',
+      writeApiKey: async (key, remember) => { writes.push([key, remember]); },
+      clearApiKey: async () => undefined,
+      writeConfig: async () => undefined
+    };
+    await saveProviderSettings(storage, { ...nextConfig, rememberKey: true }, 'keep', '', false);
+    expect(writes).toEqual([['kept-key', true]]);
+  });
+
+  it('clears keys for providers that do not use them', async () => {
+    const events: string[] = [];
+    const storage: ProviderSettingsStorage = {
+      readApiKey: async () => 'old',
+      writeApiKey: async () => { events.push('write'); },
+      clearApiKey: async () => { events.push('clear'); },
+      writeConfig: async () => { events.push('config'); }
+    };
+    await saveProviderSettings(storage, { type: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'm' }, 'keep', '');
+    expect(events).toEqual(['clear', 'config']);
   });
 });

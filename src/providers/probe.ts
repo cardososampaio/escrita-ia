@@ -1,10 +1,11 @@
 import { parseProviderBaseUrl } from '../core/provider-url.js';
-import type { ProviderConfig } from './generate.js';
+import { anthropicHeaders, type ProviderConfig } from './generate.js';
 
 export interface ProbeResult {
   reachable: true;
   modelListed: boolean | null;
   message: string;
+  models?: string[];
 }
 
 type Fetcher = typeof fetch;
@@ -16,18 +17,19 @@ function endpoint(base: string, suffix: string): string {
   return url.toString();
 }
 
-function listedModel(payload: unknown, provider: 'ollama' | 'openai-compatible', selectedModel: string): boolean | null {
+type ProbeKind = 'ollama' | 'openai-compatible' | 'anthropic';
+
+export function listModelIds(payload: unknown, provider: ProbeKind): string[] | null {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
   const record = payload as Record<string, unknown>;
   const candidates = provider === 'ollama' ? record.models : (record.data ?? record.models);
   if (!Array.isArray(candidates)) return null;
-  const ids = candidates.flatMap((candidate) => {
+  return candidates.flatMap((candidate) => {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return [];
     const value = candidate as Record<string, unknown>;
     const id = provider === 'ollama' ? (value.name ?? value.model) : (value.id ?? value.name);
-    return typeof id === 'string' ? [id] : [];
+    return typeof id === 'string' ? [id.replace(/^models\//, '')] : [];
   });
-  return ids.includes(selectedModel);
 }
 
 export async function probeProvider(config: ProviderConfig, fetcher: Fetcher = fetch): Promise<ProbeResult> {
@@ -39,12 +41,17 @@ export async function probeProvider(config: ProviderConfig, fetcher: Fetcher = f
   if (!model || model.length > 256) throw new Error('Informe um identificador de modelo válido antes de testar.');
 
   let url: string;
-  let provider: 'ollama' | 'openai-compatible';
+  let provider: ProbeKind;
   const headers: Record<string, string> = {};
   if (config.type === 'ollama') {
     provider = 'ollama';
     const apiBase = base.endsWith('/api') ? base : `${base}/api`;
     url = endpoint(apiBase, '/tags');
+  } else if (config.type === 'anthropic') {
+    provider = 'anthropic';
+    const versionBase = base.endsWith('/v1') ? base : `${base}/v1`;
+    url = endpoint(versionBase, '/models');
+    Object.assign(headers, anthropicHeaders(config.apiKey));
   } else {
     provider = 'openai-compatible';
     url = endpoint(base, '/models');
@@ -65,7 +72,13 @@ export async function probeProvider(config: ProviderConfig, fetcher: Fetcher = f
   }
   if (!response.ok) {
     try { await response.body?.cancel(); } catch { /* Suppress provider response details. */ }
-    if (provider === 'openai-compatible' && (response.status === 404 || response.status === 405)) {
+    if (provider === 'ollama' && response.status === 403) {
+      throw new Error('Ollama recusou a origem da extensão (HTTP 403). Inicie o Ollama com OLLAMA_ORIGINS=chrome-extension://* e tente novamente.');
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(`Endpoint recusou a credencial (HTTP ${response.status}). Confira a chave de API.`);
+    }
+    if (provider !== 'ollama' && (response.status === 404 || response.status === 405)) {
       return { reachable: true, modelListed: null, message: 'Endpoint respondeu, mas não oferece lista de modelos. A primeira geração confirmará o modelo configurado.' };
     }
     throw new Error(`Endpoint respondeu HTTP ${response.status}; o corpo da resposta foi omitido.`);
@@ -77,9 +90,10 @@ export async function probeProvider(config: ProviderConfig, fetcher: Fetcher = f
   } catch {
     return { reachable: true, modelListed: null, message: 'Endpoint respondeu, mas não forneceu lista de modelos verificável; a primeira geração confirmará o modelo.' };
   }
-  const modelListed = listedModel(payload, provider, model);
-  if (modelListed === true) return { reachable: true, modelListed, message: 'Conexão confirmada; o modelo selecionado aparece na lista do endpoint.' };
-  if (modelListed === false) return { reachable: true, modelListed, message: provider === 'ollama'
+  const models = listModelIds(payload, provider) ?? undefined;
+  const modelListed = models === undefined ? null : models.includes(model);
+  if (modelListed === true) return { reachable: true, modelListed, models, message: 'Conexão confirmada; o modelo selecionado aparece na lista do endpoint.' };
+  if (modelListed === false) return { reachable: true, modelListed, models, message: provider === 'ollama'
     ? 'Ollama respondeu, mas esse identificador não aparece entre os modelos instalados.'
     : 'Endpoint respondeu, mas o modelo não aparece na lista. Confira o ID exato; alguns provedores não listam todos os modelos.' };
   return { reachable: true, modelListed: null, message: 'Endpoint respondeu; a API não expõe uma lista verificável. A primeira geração confirmará o modelo.' };

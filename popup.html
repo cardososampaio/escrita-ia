@@ -8,13 +8,16 @@
 </head>
 <body>
   <main>
-    <h1>Escrita Acadêmica</h1>
+    <h1>✦ Escrita Acadêmica</h1>
+    <p id="provider" class="muted">Provedor: verificando…</p>
     <p id="site" class="muted">Verificando a aba atual…</p>
-    <p id="status" role="status">A extensão não lê páginas sem autorização por site.</p>
+    <p id="status" role="status">A extensão só lê páginas que você ativar.</p>
     <button id="enable" class="primary" type="button" disabled>Ativar neste site</button>
+    <p id="usage" class="tip" hidden></p>
     <button id="open-panel" type="button" disabled>Abrir espaço de leitura</button>
-    <button id="open-options" class="link" type="button">Configurar provedor</button>
-    <p class="foot">A ativação solicita permissão apenas para a origem da aba atual. Você poderá revogá-la em chrome://extensions.</p>
+    <button id="open-options" type="button">Configurar provedor e chave</button>
+    <button id="disable" class="link" type="button" hidden>Desativar neste site</button>
+    <p class="foot">Atalho: <span id="shortcut">Ctrl+Shift+Y</span> revisa a seleção em qualquer aba.</p>
   </main>
   <script src="popup.js"></script>
 </body>

@@ -9,7 +9,7 @@ describe('provider connection probe', () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ data: [{ id: 'model-x' }] }));
     const config: ProviderConfig = { type: 'openai-compatible', baseUrl: 'https://api.example.test/v1', model: 'model-x', apiKey: 'test-key-only' };
     const result = await probeProvider(config, fetcher);
-    expect(result).toEqual({ reachable: true, modelListed: true, message: 'Conexão confirmada; o modelo selecionado aparece na lista do endpoint.' });
+    expect(result).toEqual({ reachable: true, modelListed: true, models: ['model-x'], message: 'Conexão confirmada; o modelo selecionado aparece na lista do endpoint.' });
     expect(fetcher).toHaveBeenCalledWith('https://api.example.test/v1/models', expect.objectContaining({ method: 'GET' }));
     expect(fetcher.mock.calls[0]?.[1]?.body).toBeUndefined();
     expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer test-key-only');
@@ -34,6 +34,23 @@ describe('provider connection probe', () => {
     const config: ProviderConfig = { type: 'openai-compatible', baseUrl: 'https://api.example.test/v1', model: 'model-x', apiKey: 'test-key-only' };
     await expect(probeProvider(config, fetcher)).rejects.toThrow(/HTTP 401/);
     await expect(probeProvider(config, fetcher)).rejects.not.toThrow(/test-key-only|private detail/);
+  });
+
+  it('lists Anthropic models with the native headers and no prompt text', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ data: [{ id: 'claude-x', type: 'model' }] }));
+    const config: ProviderConfig = { type: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-x', apiKey: 'sk-ant-test' };
+    await expect(probeProvider(config, fetcher)).resolves.toMatchObject({ modelListed: true, models: ['claude-x'] });
+    expect(fetcher.mock.calls[0]?.[0]).toBe('https://api.anthropic.com/v1/models');
+    const headers = new Headers(fetcher.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('x-api-key')).toBe('sk-ant-test');
+    expect(headers.get('anthropic-version')).toBe('2023-06-01');
+    expect(headers.get('anthropic-dangerous-direct-browser-access')).toBe('true');
+    expect(headers.get('authorization')).toBeNull();
+  });
+
+  it('explains the Ollama origin restriction on HTTP 403', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 403 }));
+    await expect(probeProvider({ type: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'x' }, fetcher)).rejects.toThrow(/OLLAMA_ORIGINS/);
   });
 
   it('does not access the network for the fake provider', async () => {

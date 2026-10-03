@@ -54,6 +54,32 @@ describe('provider adapters', () => {
     await expect(generateText(config, messages, { fetcher })).resolves.toBe('final');
   });
 
+  it('streams the native Anthropic Messages API and moves system prompts to the system field', async () => {
+    const config: ProviderConfig = { type: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-x', apiKey: 'sk-ant-test' };
+    const payload = [
+      'event: message_start', 'data: {"type":"message_start","message":{}}', '',
+      'event: content_block_delta', 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Olá "}}', '',
+      'event: content_block_delta', 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"mundo"}}', '',
+      'event: message_stop', 'data: {"type":"message_stop"}', ''
+    ].join('\n');
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(payload, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
+    const result = await generateText(config, [{ role: 'system', content: 'Regras.' }, ...messages], { fetcher });
+    expect(result).toBe('Olá mundo');
+    expect(fetcher.mock.calls[0]?.[0]).toBe('https://api.anthropic.com/v1/messages');
+    const body = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));
+    expect(body.system).toBe('Regras.');
+    expect(body.messages).toEqual([{ role: 'user', content: 'Revise este trecho.' }]);
+    expect(body.max_tokens).toBeGreaterThan(0);
+    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('x-api-key')).toBe('sk-ant-test');
+  });
+
+  it('rejects an Anthropic stream without message_stop', async () => {
+    const config: ProviderConfig = { type: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-x', apiKey: 'k' };
+    const payload = 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"parcial"}}\n';
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(payload, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
+    await expect(generateText(config, messages, { fetcher })).rejects.toThrow(/message_stop/);
+  });
+
   it('rejects remote HTTP provider URLs before making a request', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: 'unexpected' } }] }), { status: 200, headers: { 'content-type': 'application/json' } }));
     const config: ProviderConfig = { type: 'openai-compatible', baseUrl: 'http://api.example.test/v1', model: 'test-model' };
