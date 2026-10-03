@@ -2,7 +2,7 @@ import { applyReplacement, captureSelection, type SelectionSnapshot } from './ed
 import { GoogleDocsAdapter, type DocsCapture } from './editors/google-docs/adapter.js';
 import { findDocsAnchorRect } from './editors/google-docs/anchor.js';
 import { formattingWarning } from './editors/google-docs/formatting.js';
-import { isGoogleDocsDocumentUrl } from './editors/google-docs/frame.js';
+import { findDocsEditableTarget, isGoogleDocsDocumentUrl } from './editors/google-docs/frame.js';
 import { parseGoogleDocumentId, type GoogleDocsRange } from './editors/google-docs-api.js';
 import { extractPageContent, extractVisibleYouTubeTranscript } from './extractors/content.js';
 import { openAssistant, type ApplyFeedback, type AssistantHandle, type EditSession } from './ui/assistant.js';
@@ -90,6 +90,14 @@ function initialize(): void {
 
   // ---------- Google Docs ----------
   const docsAdapter = onDocs ? new GoogleDocsAdapter(document, (event) => ui.isOwnEvent(event)) : null;
+  let lastPointer: DOMRect | null = null;
+  if (onDocs) {
+    document.addEventListener('mouseup', (event) => {
+      if (!ui.isOwnEvent(event)) lastPointer = new DOMRect(event.clientX, event.clientY + 6, 0, 0);
+    }, true);
+    document.addEventListener('scroll', () => { lastPointer = null; }, { capture: true, passive: true });
+  }
+  const docsAnchor = (): DOMRect | null => findDocsAnchorRect(document) ?? lastPointer;
 
   const applyThroughDocsApi = async (capture: DocsCapture, text: string): Promise<ApplyFeedback> => {
     const documentId = parseGoogleDocumentId(location.href);
@@ -118,10 +126,10 @@ function initialize(): void {
       subscribe: (listener) => adapter.onCaptureChange(() => listener()),
       async apply(text: string): Promise<ApplyFeedback> {
         if (!adapter.isValid(capture)) {
-          return { ok: false, message: 'A seleção do documento mudou desde a captura. Nada foi aplicado; selecione o trecho e pressione Ctrl+C de novo.' };
+          return { ok: false, message: 'A seleção do documento mudou desde a captura. Nada foi aplicado; selecione o trecho de novo.' };
         }
         if (settings.docsApiMode) return applyThroughDocsApi(capture, text);
-        const result = adapter.apply(capture, text);
+        const result = await adapter.apply(capture, text);
         if (result.status === 'applied') return { ok: true, message: 'Aplicado no Google Docs. Ctrl+Z desfaz.' };
         return { ok: false, message: result.reason };
       },
@@ -149,11 +157,11 @@ function initialize(): void {
       : 'Sugestão copiada. Volte ao documento, selecione o trecho e pressione Ctrl+V.'
   });
 
-  const DOCS_MANUAL_HINT = 'Não encontrei um trecho copiado. No documento, selecione o texto e pressione Ctrl+C: este painel será preenchido sozinho. Ou cole o texto abaixo (aí a sugestão precisará ser colada com Ctrl+V).';
+  const DOCS_MANUAL_HINT = 'Nenhum trecho selecionado. Selecione o texto no documento: este painel será preenchido sozinho. Se isso não acontecer, cole o texto abaixo (a sugestão então precisará ser colada com Ctrl+V).';
 
   const openDocs = (): void => {
-    const capture = docsAdapter?.captureByClick() ?? null;
-    const anchor = findDocsAnchorRect(document);
+    const capture = docsAdapter?.captureNow() ?? null;
+    const anchor = docsAnchor();
     if (capture) open(docsSession(capture), anchor);
     else open(null, anchor, DOCS_MANUAL_HINT, docsManualSession);
   };
@@ -175,8 +183,8 @@ function initialize(): void {
     }
     if (onDocs) {
       const capture = docsAdapter?.currentCapture();
-      if (capture) launcher.show({ label: 'Revisar trecho', rect: findDocsAnchorRect(document), title: 'Revisar o trecho copiado com IA (Ctrl+Shift+Y)' });
-      else launcher.show({ label: 'Escrita IA', rect: null, idle: true, title: 'Selecione um trecho e pressione Ctrl+C, ou clique aqui com o trecho selecionado' });
+      if (capture) launcher.show({ label: 'Revisar com IA', rect: docsAnchor(), title: 'Revisar a seleção com IA (Ctrl+Shift+Y)' });
+      else launcher.show({ label: 'Escrita IA', rect: null, idle: true, title: 'Selecione um trecho do documento para revisar com IA' });
       return;
     }
     if (document.activeElement === ui.host) return;
@@ -200,6 +208,20 @@ function initialize(): void {
       }
       refreshLauncher();
     });
+    // No Docs o foco fica no documento enquanto o painel está aberto: o Esc precisa ser ouvido lá.
+    const escTargets = new WeakSet<EventTarget>();
+    const onEscape = (event: Event): void => {
+      if ((event as KeyboardEvent).key === 'Escape' && assistant && !ui.isOwnEvent(event)) closeAssistant();
+    };
+    const listenEscape = (): void => {
+      for (const target of [document, findDocsEditableTarget(document)?.frameDocument]) {
+        if (!target || escTargets.has(target)) continue;
+        escTargets.add(target);
+        target.addEventListener('keydown', onEscape, true);
+      }
+    };
+    listenEscape();
+    window.setInterval(listenEscape, 2_000);
     let scrollFrame = 0;
     document.addEventListener('scroll', () => {
       if (scrollFrame || !launcher.visible) return;

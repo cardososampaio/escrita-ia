@@ -5,9 +5,20 @@
   "version": "0.3.0",
   "description": "Revise trechos com a IA que você escolher (sua chave) e cole o resultado no Google Docs ou em qualquer editor, com revisão antes de aplicar.",
   "minimum_chrome_version": "125",
-  "permissions": ["activeTab", "clipboardWrite", "contextMenus", "scripting", "sidePanel", "storage"],
-  "optional_permissions": ["identity"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "scripting",
+    "sidePanel",
+    "storage"
+  ],
+  "optional_permissions": [
+    "identity"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -27,7 +38,10 @@
   },
   "commands": {
     "open-assistant": {
-      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" },
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
       "description": "Revisar a seleção com IA"
     }
   },

@@ -1,15 +1,17 @@
 export interface FormattingReport {
   /** Há trechos com formatação diferente (ex.: uma palavra em negrito no meio de texto normal). */
   mixed: boolean;
-  /** Há links; uma colagem de texto simples os removeria. */
+  /** Há links; a substituição por texto os removeria. */
   links: boolean;
 }
 
-function flagsOf(element: Element | null): string {
+interface OpenTag { tag: string; style: string; href: boolean }
+
+const VOID_TAGS = new Set(['meta', 'br', 'img', 'hr', 'input', 'link', 'col', 'wbr']);
+
+function flagsOf(stack: OpenTag[]): string {
   const flags = new Set<string>();
-  for (let current = element; current && current.tagName !== 'BODY'; current = current.parentElement) {
-    const tag = current.tagName.toLowerCase();
-    const style = (current.getAttribute('style') ?? '').replace(/\s+/g, '').toLowerCase();
+  for (const { tag, style } of stack) {
     if (((tag === 'b' || tag === 'strong') && !style.includes('font-weight:normal')) || /font-weight:(bold|[6-9]00)/.test(style)) flags.add('bold');
     if (tag === 'i' || tag === 'em' || style.includes('font-style:italic')) flags.add('italic');
     if (tag === 'u' || /text-decoration[^;]*underline/.test(style)) flags.add('underline');
@@ -20,19 +22,38 @@ function flagsOf(element: Element | null): string {
   return [...flags].sort().join('|');
 }
 
-/** Analisa o text/html copiado do Docs (que envolve tudo em <b style="font-weight:normal" id="docs-internal-guid-…">). */
+/**
+ * Analisa o text/html que o Docs gera ao copiar (tudo envolto em <b style="font-weight:normal">).
+ * Usa um tokenizador simples em vez de DOMParser: o Docs impõe Trusted Types, e um parser de
+ * strings não depende de APIs de DOM que essa política pode bloquear.
+ */
 export function analyzeFormatting(html: string | undefined): FormattingReport {
   if (!html) return { mixed: false, links: false };
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const links = doc.body.querySelector('a[href]') !== null;
+  const stack: OpenTag[] = [];
   const signatures = new Set<string>();
-  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.textContent?.trim()) continue;
-    signatures.add(flagsOf(node.parentElement));
-    if (signatures.size > 1) return { mixed: true, links };
+  let links = false;
+  const token = /<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)/g;
+  for (let match = token.exec(html); match; match = token.exec(html)) {
+    const [whole, rawTag, attributes = '', text] = match;
+    if (text !== undefined) {
+      if (!text.replace(/&nbsp;/g, ' ').trim()) continue;
+      if (stack.some((open) => open.href)) links = true;
+      signatures.add(flagsOf(stack));
+      continue;
+    }
+    if (!rawTag) continue;
+    const tag = rawTag.toLowerCase();
+    if (whole.startsWith('</')) {
+      const index = stack.map((open) => open.tag).lastIndexOf(tag);
+      if (index >= 0) stack.splice(index);
+      continue;
+    }
+    if (VOID_TAGS.has(tag) || /\/\s*$/.test(attributes)) continue;
+    const style = (attributes.match(/style\s*=\s*("([^"]*)"|'([^']*)')/i)?.slice(2).find(Boolean) ?? '').replace(/\s+/g, '').toLowerCase();
+    const href = tag === 'a' && /\bhref\s*=/i.test(attributes);
+    stack.push({ tag, style, href });
   }
-  return { mixed: false, links };
+  return { mixed: signatures.size > 1, links };
 }
 
 export function formattingWarning(report: FormattingReport): string | null {

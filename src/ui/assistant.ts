@@ -207,7 +207,8 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     formalButton.disabled = !hasOutput || busy;
     if (hasSession && !valid && session) {
       warning.hidden = false;
-      warning.textContent = `${session.invalidReason() ?? 'A seleção mudou.'} Para aplicar, selecione o trecho de novo. Você ainda pode copiar a sugestão.`;
+      const why = session.invalidReason();
+      warning.textContent = `A seleção mudou${why ? ` (${why})` : ''}. Para substituir, selecione o trecho de novo e reabra o assistente. Você ainda pode copiar a sugestão.`;
     } else if (session?.warning) {
       warning.hidden = false;
       warning.textContent = session.warning;

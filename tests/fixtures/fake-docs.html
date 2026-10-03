@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Documento de teste - Google Docs</title>
+<style>
+  body { font: 16px/1.5 'Times New Roman', serif; margin: 40px; }
+  #page { width: 640px; min-height: 400px; padding: 40px; border: 1px solid #ddd; white-space: pre-wrap; }
+  .docs-texteventtarget-iframe { position: absolute; width: 1px; height: 1px; opacity: 0; top: -100px; }
+  mark { background: #c6dafc; }
+</style></head>
+<body>
+  <!-- Simulação do Google Docs calibrada pelo spike no Docs real (2026-10-03):
+       - texto fora do DOM editável (aqui um div renderizado), entrada por um iframe oculto com contenteditable;
+       - copy (inclusive sintético) é preenchido pelo editor; paste NÃO chama preventDefault e é aplicado de forma assíncrona;
+       - após colar, a seleção colapsa; Ctrl+Z restaura texto e seleção; text/html é preferido a text/plain. -->
+  <div id="page"></div>
+  <iframe class="docs-texteventtarget-iframe" title="entrada"></iframe>
+  <script>
+    const page = document.getElementById('page');
+    const iframe = document.querySelector('.docs-texteventtarget-iframe');
+    const frameDoc = iframe.contentDocument;
+    frameDoc.open();
+    frameDoc.write('<!doctype html><body><div contenteditable="true" role="textbox" aria-label="Conteúdo do documento"></div></body>');
+    frameDoc.close();
+    const editable = frameDoc.querySelector('[contenteditable]');
+    const state = {
+      model: 'A comparação com a cúpula do Rio ajuda a dimensionar essa cautela. Em 2025, a declaração foi publicada.',
+      selection: [0, 0],
+      history: [],
+      pastes: []
+    };
+    const render = () => {
+      const [start, end] = state.selection;
+      page.replaceChildren(state.model.slice(0, start));
+      const mark = document.createElement('mark');
+      mark.textContent = state.model.slice(start, end);
+      page.append(mark, state.model.slice(end));
+    };
+    const htmlToText = (html) => {
+      const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+      return doc.body.textContent;
+    };
+    editable.addEventListener('copy', (event) => {
+      const [start, end] = state.selection;
+      const text = state.model.slice(start, end);
+      event.clipboardData.setData('text/plain', text);
+      event.clipboardData.setData('text/html', text ? `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-x"><span style="font-weight:400;">${text}</span></b>` : '');
+      event.preventDefault();
+    });
+    editable.addEventListener('paste', (event) => {
+      const html = event.clipboardData.getData('text/html');
+      const plain = event.clipboardData.getData('text/plain');
+      const text = html ? htmlToText(html) : plain.trim();
+      state.pastes.push({ plain, html });
+      setTimeout(() => {
+        state.history.push({ model: state.model, selection: [...state.selection] });
+        const [start, end] = state.selection;
+        state.model = state.model.slice(0, start) + text + state.model.slice(end);
+        state.selection = [start + text.length, start + text.length];
+        render();
+      }, 30);
+    });
+    frameDoc.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        const previous = state.history.pop();
+        if (previous) { state.model = previous.model; state.selection = previous.selection; render(); }
+      }
+    });
+    // Seleção "pelo usuário": define o intervalo, devolve o foco ao iframe e dispara mouseup como o Docs.
+    window.__fakeDocs = {
+      state,
+      select(start, end) {
+        state.selection = [start, end];
+        render();
+        editable.focus();
+        page.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 120, clientY: 90 }));
+      },
+      text: () => state.model,
+      selected: () => state.model.slice(state.selection[0], state.selection[1])
+    };
+    editable.focus();
+    render();
+  </script>
+</body>
+</html>

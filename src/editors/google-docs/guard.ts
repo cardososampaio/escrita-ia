@@ -20,7 +20,7 @@ export function createSelectionGuard(targets: EventTarget[], isOwnUiEvent: (even
     onInvalidate?.(next);
   };
   const listener = (event: Event): void => {
-    if (reason === null && !isOwnUiEvent(event)) invalidate(`Interação com o documento (${event.type}) após a captura.`);
+    if (reason === null && !isOwnUiEvent(event)) invalidate(`houve interação com o documento (${event.type}) depois da captura`);
   };
   for (const target of targets) for (const type of INVALIDATING_EVENTS) target.addEventListener(type, listener, true);
   return {

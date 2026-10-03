@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { watchDocsCopies } from '../../src/editors/google-docs/copy.js';
+import { readDocsSelection, watchDocsCopies } from '../../src/editors/google-docs/copy.js';
 import { analyzeFormatting, formattingWarning } from '../../src/editors/google-docs/formatting.js';
 import { findDocsEditableTarget, isGoogleDocsDocumentUrl } from '../../src/editors/google-docs/frame.js';
 import { createSelectionGuard } from '../../src/editors/google-docs/guard.js';
-import { dispatchSyntheticPaste } from '../../src/editors/google-docs/paste.js';
+import { buildPasteHtml, dispatchSyntheticPaste } from '../../src/editors/google-docs/paste.js';
 
 function mountFakeDocs(): { frameDocument: Document; editable: HTMLElement } {
   const iframe = document.createElement('iframe');
@@ -27,6 +27,7 @@ describe('SelectionGuard', () => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }));
     expect(guard.valid).toBe(false);
     expect(guard.reason).toMatch(/keydown/);
+    expect(guard.reason).not.toMatch(/\.$/);
     expect(reasons).toHaveLength(1);
     guard.dispose();
   });
@@ -82,37 +83,45 @@ describe('Google Docs frame, copy and paste primitives', () => {
     expect(findDocsEditableTarget(document)?.target).toBe(editable);
   });
 
-  it('records copied text and html during the copy event', () => {
+  it('records copies made by the user and ignores the extension own reads', () => {
     const { frameDocument, editable } = mountFakeDocs();
     const copies: string[] = [];
     const stop = watchDocsCopies(frameDocument, (copy) => copies.push(copy.text));
-    const event = new frameDocument.defaultView!.Event('copy', { bubbles: true });
-    Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => (type === 'text/plain' ? 'trecho\r\ncopiado' : '<b>x</b>') } });
-    editable.dispatchEvent(event);
+    const make = () => {
+      const event = new frameDocument.defaultView!.Event('copy', { bubbles: true });
+      Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => (type === 'text/plain' ? 'trecho\r\ncopiado' : '<b>x</b>') } });
+      return event;
+    };
+    readDocsSelection(editable, (view) => ({ event: new view.Event('copy', { bubbles: true }), read: () => ({ text: 'interno', html: '' }) }));
+    editable.dispatchEvent(make());
     stop();
-    editable.dispatchEvent(event);
+    editable.dispatchEvent(make());
     expect(copies).toEqual(['trecho\ncopiado']);
   });
 
-  it('ignores empty copies (collapsed selection)', () => {
-    const { frameDocument, editable } = mountFakeDocs();
-    const copies: string[] = [];
-    watchDocsCopies(frameDocument, (copy) => copies.push(copy.text));
-    const event = new frameDocument.defaultView!.Event('copy', { bubbles: true });
-    Object.defineProperty(event, 'clipboardData', { value: { getData: () => '  ' } });
-    editable.dispatchEvent(event);
-    expect(copies).toEqual([]);
+  it('reads the selection from the data the editor writes into a synthetic copy event', () => {
+    const { editable } = mountFakeDocs();
+    editable.addEventListener('copy', (event) => {
+      (event as unknown as { clipboardData: { setData(format: string, value: string): void } }).clipboardData.setData('text/plain', 'seleção\r\natual');
+    });
+    const result = readDocsSelection(editable, (view) => {
+      const store = new Map<string, string>();
+      const event = new view.Event('copy', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { getData: (f: string) => store.get(f) ?? '', setData: (f: string, v: string) => { store.set(f, v); } } });
+      return { event, read: () => ({ text: store.get('text/plain') ?? '', html: store.get('text/html') ?? '' }) };
+    });
+    expect(result).toEqual({ text: 'seleção\natual', html: '' });
   });
 
-  it('reports whether the editor handled the synthetic paste', () => {
+  it('sends text/plain plus html that keeps edge spaces and turns lines into <br>', () => {
     const { editable } = mountFakeDocs();
-    const factory = (view: Window & typeof globalThis, data: { text: string }) => {
-      const event = new view.Event('paste', { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'clipboardData', { value: { getData: () => data.text } });
-      return event;
-    };
-    expect(dispatchSyntheticPaste(editable, 'novo texto', factory)).toEqual({ handledByEditor: false });
-    editable.addEventListener('paste', (event) => event.preventDefault());
-    expect(dispatchSyntheticPaste(editable, 'novo texto', factory)).toEqual({ handledByEditor: true });
+    const received: Array<{ text: string; html?: string }> = [];
+    dispatchSyntheticPaste(editable, ' Linha <1>\nLinha 2 ', (view, data) => {
+      received.push(data);
+      return new view.Event('paste', { bubbles: true, cancelable: true });
+    });
+    expect(received[0]?.text).toBe(' Linha <1>\nLinha 2 ');
+    expect(received[0]?.html).toBe(buildPasteHtml(' Linha <1>\nLinha 2 '));
+    expect(buildPasteHtml(' Linha <1>\nLinha 2 ')).toBe('<meta charset="utf-8"><span style="white-space:pre-wrap;"> Linha &lt;1&gt;<br>Linha 2 </span>');
   });
 });

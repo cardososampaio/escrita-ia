@@ -7,16 +7,25 @@ export const nativePasteEvent: PasteEventFactory = (view, data) => {
   return new view.ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true });
 };
 
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 /**
- * Entrega o texto ao editor como uma colagem. O Docs processa a colagem como edição do próprio
- * usuário (com Ctrl+Z nativo). `handledByEditor` é true quando o editor chamou preventDefault,
- * o sinal observável de que ele tratou o evento.
+ * HTML mínimo para a colagem. Validado no Docs real: só com text/plain o Docs descarta espaços nas
+ * bordas; com um <span> sem estilo, herda a fonte do entorno e preserva espaços; <br> vira quebra de
+ * parágrafo sem criar parágrafos vazios (diferente de <p>).
  */
-export function dispatchSyntheticPaste(target: HTMLElement, text: string, makeEvent: PasteEventFactory = nativePasteEvent): { handledByEditor: boolean } {
+export function buildPasteHtml(text: string): string {
+  const lines = text.replace(/\r\n/g, '\n').split('\n').map(escapeHtml);
+  return `<meta charset="utf-8"><span style="white-space:pre-wrap;">${lines.join('<br>')}</span>`;
+}
+
+/** Entrega o texto ao editor como uma colagem do usuário (o Docs a registra no histórico de undo). */
+export function dispatchSyntheticPaste(target: HTMLElement, text: string, makeEvent: PasteEventFactory = nativePasteEvent): void {
   const view = target.ownerDocument.defaultView as (Window & typeof globalThis) | null;
   if (!view) throw new Error('O editor não está mais disponível.');
-  view.focus();
+  try { view.focus(); } catch { /* foco opcional */ }
   target.focus();
-  const notCancelled = target.dispatchEvent(makeEvent(view, { text }));
-  return { handledByEditor: !notCancelled };
+  target.dispatchEvent(makeEvent(view, { text, html: buildPasteHtml(text) }));
 }

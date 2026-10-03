@@ -11,12 +11,13 @@ const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'manifest.json')
 
 describe('extension manifest permission boundary', () => {
   it('requests only the minimal stable permission set', () => {
-    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'clipboardWrite', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
+    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
   });
 
   it('keeps high-power and account permissions out of the default install', () => {
     expect(manifest.permissions).not.toContain('debugger');
     expect(manifest.permissions).not.toContain('clipboardRead');
+    expect(manifest.permissions).not.toContain('clipboardWrite');
     expect(manifest.permissions).not.toContain('identity');
     expect(manifest.optional_permissions).toEqual(['identity']);
     expect(manifest.host_permissions).toBeUndefined();
