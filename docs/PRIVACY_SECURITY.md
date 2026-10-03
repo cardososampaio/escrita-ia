@@ -41,6 +41,6 @@
 
 ## Limitações
 
-- Conteúdo de páginas, PDFs e transcrições é dado não confiável e pode conter instruções dirigidas ao modelo. O prompt trata esse conteúdo como dado JSON e nada é aplicado sem o seu clique, mas isso não é uma barreira formal contra prompt injection.
+- Conteúdo de páginas, PDFs e transcrições é dado não confiável e pode conter instruções dirigidas ao modelo. O prompt envia esse conteúdo delimitado, como dado e nada é aplicado sem o seu clique, mas isso não é uma barreira formal contra prompt injection.
 - Sempre confira fatos, nomes, citações e referências na sugestão antes de aceitar.
 - Este documento descreve o código-fonte local; não é uma auditoria independente.

@@ -44,7 +44,7 @@ Leia nesta ordem:
 ### Segurança e privacidade
 
 - As chaves de API vivem só no service worker (`src/background.ts`) e nas opções. Nunca vão para o content script, mensagens à página, logs ou mensagens de erro.
-- O conteúdo de páginas e documentos é **dado não confiável**. Ele vai ao modelo como campo JSON, nunca como instrução de sistema.
+- O conteúdo de páginas e documentos é **dado não confiável**. Ele vai ao modelo delimitado na mensagem do usuário (`<trecho>…</trecho>`, com os delimitadores neutralizados no texto), nunca na mensagem de sistema.
 - O corpo de respostas de erro de provedores e APIs nunca é exibido nem logado.
 - Nenhum texto do usuário é gravado em armazenamento persistente sem opt-in. Telemetria só local, técnica e sem conteúdo.
 - Permissões mínimas, com host access pedido por origem. Permissão nova exige justificativa no README e em `docs/PRIVACY_SECURITY.md`.
