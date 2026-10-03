@@ -37,7 +37,7 @@ describe('validateGenerationRequest', () => {
 
   it('accepts every recipe exposed by the catalog, including analysis recipes', () => {
     for (const recipe of listRecipes()) {
-      const input = recipe.id === 'custom' ? { text: 'Texto.', instruction: 'Mais curto' } : { text: 'Texto.' };
+      const input = recipe.id.startsWith('custom') ? { text: 'Texto.', instruction: 'Mais curto' } : { text: 'Texto.' };
       expect(validateGenerationRequest({ type: 'GENERATE', recipeId: recipe.id, input }).recipeId).toBe(recipe.id);
     }
   });

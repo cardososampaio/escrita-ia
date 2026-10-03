@@ -148,17 +148,12 @@ async function readAnthropicStream(response: Response, onToken?: (token: string)
 
 export async function generateText(config: ProviderConfig, messages: ChatMessage[], options: GenerateOptions = {}): Promise<string> {
   if (config.type === 'fake') {
-    const userText = messages.find((message) => message.role === 'user')?.content ?? '';
-    let sourceText = userText;
-    const jsonStart = userText.indexOf('\n');
-    if (jsonStart >= 0) {
-      try {
-        const payload = JSON.parse(userText.slice(jsonStart + 1)) as { sourceText?: unknown };
-        if (typeof payload.sourceText === 'string') sourceText = payload.sourceText;
-      } catch { /* The demo provider may receive a plain test prompt. */ }
-    }
+    const allText = messages.map((message) => message.content).join('\n');
+    const userText = messages.filter((message) => message.role === 'user').map((message) => message.content).join('\n');
+    const delimited = userText.match(/<trecho>\n([\s\S]*?)\n<\/trecho>/);
+    const sourceText = delimited ? delimited[1]! : userText;
     const demoText = `[DEMONSTRAÇÃO — SEM IA]\n${sourceText}`;
-    const demo = userText.includes('<revisao>') ? `<revisao>${demoText}</revisao>` : demoText;
+    const demo = allText.includes('<revisao>') ? `<revisao>${demoText}</revisao>` : demoText;
     options.onToken?.(demo);
     return demo;
   }

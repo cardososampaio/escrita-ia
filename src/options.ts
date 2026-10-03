@@ -4,6 +4,8 @@ import { saveProviderSettings, type ProviderSettingsConfig, type ProviderSetting
 import type { ProviderConfig } from './providers/generate.js';
 import { getPreset, inferPresetId, PROVIDER_PRESETS, type ProviderPreset } from './providers/presets.js';
 import { probeProvider } from './providers/probe.js';
+import { setupCommandEditor } from './options-commands.js';
+import { syncLocalOriginRule } from './core/local-origin.js';
 
 const SESSION_KEY = 'providerApiKey';
 const PERSISTENT_KEY = 'providerApiKeyPersistent';
@@ -78,7 +80,7 @@ function applyPreset(preset: ProviderPreset, keepValues: boolean): void {
   baseUrl.readOnly = !['custom', 'ollama', 'lmstudio'].includes(preset.id);
   baseUrlHint.textContent = preset.id === 'custom'
     ? 'Informe a URL base de um serviço compatível com a API da OpenAI (termina normalmente em /v1).'
-    : preset.kind === 'ollama' ? 'Ollama precisa estar rodando. Se aparecer erro 403, inicie-o com OLLAMA_ORIGINS=chrome-extension://*.'
+    : preset.kind === 'ollama' ? 'O Ollama precisa estar rodando. Use “Listar modelos” para escolher um modelo instalado.'
     : baseUrl.readOnly ? 'Preenchida automaticamente para este provedor.' : '';
   if (preset.keyHelpUrl) {
     keyHelp.href = preset.keyHelpUrl;
@@ -124,6 +126,7 @@ async function probe(listOnly: boolean): Promise<void> {
         setStatus('Permissão de acesso ao provedor não concedida; nada foi enviado.', 'error');
         return;
       }
+      await syncLocalOriginRule(parsed.origin);
       const base = parsed.toString().replace(/\/$/, '');
       const kind = currentPreset.kind;
       const modelId = model.value.trim() || currentPreset.modelHint || 'model';
@@ -191,6 +194,7 @@ async function save(event: SubmitEvent): Promise<void> {
     setStatus(error instanceof Error ? error.message : String(error), 'error');
     return;
   }
+  await syncLocalOriginRule(config.type === 'fake' ? null : config.baseUrl);
   savedConfig = config;
   apiKey.value = '';
   await refreshKeyState();
@@ -288,4 +292,5 @@ $<HTMLAnchorElement>('#shortcuts-link').addEventListener('click', (event) => {
   void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
 });
 
+setupCommandEditor();
 void init();

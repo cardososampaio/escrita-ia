@@ -17,6 +17,7 @@ const runtime = {
     w.__shimLog.push(message);
     if (message.type === 'GET_PROVIDER_SUMMARY') return { configured: true, label: 'Demonstração', model: '', local: true };
     if (message.type === 'GET_CONTENT_SETTINGS') return { docsApiMode: false };
+    if (message.type === 'GET_CUSTOM_PROMPTS') return [];
     return { ok: false };
   },
   connect: () => {

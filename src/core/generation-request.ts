@@ -44,6 +44,6 @@ export function validateGenerationRequest(value: unknown): ValidatedGenerationRe
     const field = optionalString(value.input, key);
     if (field !== undefined) input[key] = field;
   }
-  if (value.recipeId === 'custom' && !input.instruction?.trim()) throw new Error('Escreva uma instrução antes de gerar.');
+  if ((value.recipeId === 'custom' || value.recipeId === 'custom-analysis') && !input.instruction?.trim()) throw new Error('Escreva uma instrução antes de gerar.');
   return { recipeId: value.recipeId, input };
 }

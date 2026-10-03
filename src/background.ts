@@ -2,7 +2,9 @@ import { buildMessages } from './recipes/catalog.js';
 import { generateText, type ProviderConfig } from './providers/generate.js';
 import { getPreset, inferPresetId, type ProviderKind } from './providers/presets.js';
 import { validateGenerationRequest } from './core/generation-request.js';
+import { CUSTOM_PROMPTS_KEY, normalizeCustomPrompts } from './core/custom-prompts.js';
 import { parseProviderBaseUrl } from './core/provider-url.js';
+import { syncLocalOriginRule } from './core/local-origin.js';
 import { findUniqueTextRange, getGoogleDocsDocument, applyGoogleDocsReplacement, parseGoogleDocumentId, type GoogleDocsRange } from './editors/google-docs-api.js';
 
 interface StoredProviderConfig {
@@ -113,6 +115,7 @@ async function resolveProviderConfig(): Promise<ProviderConfig> {
   if (!await chrome.permissions.contains({ origins: [`${url.origin}/*`] })) {
     throw new Error(`Autorize o acesso ao provedor (${url.origin}) nas opções da extensão.`);
   }
+  await syncLocalOriginRule(url.origin);
   if (config.type === 'ollama') return { type: 'ollama', baseUrl: url.toString(), model: config.model.trim() };
   const apiKey = await readApiKey();
   if (!apiKey && getPreset(config.presetId)?.needsKey) {
@@ -226,6 +229,9 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
   if (message.type === 'GET_PROVIDER_SUMMARY') return reply(providerSummary(), 'Falha ao ler o provedor.');
   if (message.type === 'GET_CONTENT_SETTINGS') {
     return reply(chrome.storage.local.get({ docsApiMode: false }).then((value) => ({ docsApiMode: Boolean(value.docsApiMode) })), 'Falha ao ler as preferências.');
+  }
+  if (message.type === 'GET_CUSTOM_PROMPTS') {
+    return reply(chrome.storage.local.get(CUSTOM_PROMPTS_KEY).then((value) => normalizeCustomPrompts(value[CUSTOM_PROMPTS_KEY])), 'Falha ao ler os comandos.');
   }
   if (message.type === 'OPEN_OPTIONS') return reply(chrome.runtime.openOptionsPage().then(() => ({ ok: true })), 'Falha ao abrir as opções.');
   if (message.type === 'CAPTURE_GOOGLE_DOCS') {

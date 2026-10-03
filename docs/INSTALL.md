@@ -1,53 +1,58 @@
 # Instalação e primeiro uso
 
-## 1. Preparar a build estável
+## 1. Gerar a extensão
 
-Requisitos: Node.js, npm e Chrome/Chromium com mínimo declarado **125** (piso do PDF.js legacy; esta extensão não foi executada especificamente no Chrome 125).
-
-Na pasta `extensao_escrita`, execute:
+Requisitos: Node.js 22+ e Chrome/Chromium 125+. Na pasta do projeto:
 
 ```bash
 npm install
 npm run build
 ```
 
-Isso gera `dist/`, a pasta que deve ser carregada sem compactação no Chrome. Não execute o build experimental se não estiver disposto a conceder uma permissão adicional de debugger.
+O comando gera a pasta `dist/`.
 
-## 2. Carregar manualmente
+## 2. Carregar no Chrome
 
 1. Abra `chrome://extensions`.
-2. Ative **Modo do desenvolvedor**.
-3. Clique em **Carregar sem compactação**.
-4. Selecione `C:\Users\cardo\Desktop\extensao_escrita\dist`.
-5. Fixe o ícone da extensão, se desejar.
+2. Ative **Modo do desenvolvedor** (canto superior direito).
+3. Clique em **Carregar sem compactação** e selecione `C:\Users\cardo\Desktop\extensao_escrita\dist`.
+4. Fixe o ícone ✦ na barra (ícone de quebra-cabeça → alfinete).
 
-A extensão não foi instalada automaticamente pelo agente.
+Depois de um novo `npm run build`, clique em **↻ Recarregar** no cartão da extensão em `chrome://extensions` e recarregue as abas abertas.
 
-## 3. Habilitar uma origem
+## 3. Configurar o provedor de IA
 
-Abra uma página HTTP/HTTPS, clique no ícone da extensão e escolha **Ativar neste site**. A permissão é para aquela origem; repita para cada site desejado. Após ativar, selecione um trecho editável para abrir **Revisar com IA**.
+As opções abrem na primeira instalação. Depois, use o ícone da extensão → **Configurar provedor e chave**.
 
-## 4. Configurar modelo
+1. Escolha o provedor: OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, Ollama, LM Studio ou "Outro endpoint compatível com OpenAI".
+2. Cole sua chave de API. O link "Onde obter uma chave" leva à página do provedor.
+3. Clique em **Listar modelos** e escolha um no campo "Modelo", ou digite o ID exato.
+4. Opcional: marque **Lembrar a chave neste computador** para não precisar colá-la de novo ao reabrir o navegador.
+5. Clique em **Salvar**. O Chrome pede permissão só para o endereço do provedor.
+6. **Testar conexão** confirma o acesso sem enviar nenhum texto seu.
 
-Clique em **Configurar provedor**:
+Para usar IA local, instale o [Ollama](https://ollama.com). Se aparecer erro 403, inicie-o com a variável `OLLAMA_ORIGINS=chrome-extension://*`.
 
-- Ollama: informe URL base (padrão local `http://127.0.0.1:11434`) e o identificador exato do modelo.
-- OpenAI-compatible: informe endpoint base, modelo e, se exigida, chave de API. Provedores remotos devem usar HTTPS; HTTP é aceito só para loopback. Não coloque credenciais ou parâmetros na URL.
+## 4. Ativar nos sites
 
-A extensão solicita permissão de rede só para o host informado. **Testar conexão** faz apenas um GET da lista de modelos (sem enviar texto/prompt). A chave é guardada em `chrome.storage.session`; será necessário digitá-la novamente após reiniciar o navegador. Não envie chaves pelo chat.
+Em cada site onde quiser usar a extensão, inclusive o Google Docs, clique no ícone ✦ e em **Ativar neste site**. A permissão vale só para aquele site e pode ser removida no mesmo menu (**Desativar neste site**).
 
-O provider de demonstração é explicitamente marcado **sem IA** e não envia texto pela rede.
+Sem ativar, o atalho `Ctrl+Shift+Y` e o menu do botão direito funcionam pontualmente na aba atual.
 
-## 5. Leitura de conteúdo
+## 5. Usar
 
-Abra **Espaço de leitura**:
+**Google Docs**
+1. Selecione o trecho (mouse ou Shift+setas). Aparece o botão **✦ Revisar com IA**.
+2. Clique e escolha uma ação, ou escreva uma instrução ("deixe mais direto") e pressione Enter.
+3. Confira o **Texto final** e as **Diferenças**. Use "Mais curto" ou "Mais formal" para refinar.
+4. Clique em **Substituir no Docs**. Para desfazer, Ctrl+Z.
 
-- Página: extraia a página atual depois de autorizar a origem.
-- YouTube: abra a transcrição do próprio YouTube e então leia os segmentos visíveis.
-- PDF: selecione um arquivo local (até 100 MB e 1.000 páginas). O texto é extraído no navegador, limitado a 120.000 caracteres, e só segue ao provider quando você clicar em gerar.
+Se você mexer no documento enquanto o painel está aberto, a substituição é bloqueada por segurança. Selecione de novo e reabra o painel. "Copiar" continua disponível: a sugestão vai para a área de transferência e o foco volta ao documento para você colar com Ctrl+V.
 
-## Google Docs
+**Outros sites:** selecione o texto num campo ou editor e use o botão **✦ Revisar com IA**. Em páginas que não são editores, a revisão pode ser copiada.
 
-Para revisão e aplicação via API oficial, siga [`GOOGLE_DOCS_SETUP.md`](GOOGLE_DOCS_SETUP.md). O fluxo exige OAuth Client ID configurado na build, autorização explícita e Ctrl+C/Ctrl+V da seleção; ele recusa texto repetido ou revisão obsoleta. Sem OAuth, use **Copiar sugestão** e cole manualmente. A integração e o undo ainda não foram validados em documento real.
+**Espaço de leitura:** ícone ✦ → **Abrir espaço de leitura**, para resumir ou analisar a página atual, uma transcrição do YouTube ou um PDF local.
 
-A build legada `dist-docs-experimental/` pede `debugger`, não faz parte do fluxo novo e não deve ser usada para documentos de trabalho.
+## 6. Atalho
+
+O padrão é `Ctrl+Shift+Y`. Para mudar, abra as opções → "alterar atalho", ou acesse `chrome://extensions/shortcuts`.

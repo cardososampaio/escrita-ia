@@ -18,7 +18,7 @@ let isDocs = false;
 function showUsage(): void {
   usage.hidden = false;
   usage.textContent = isDocs
-    ? 'No Google Docs: selecione o trecho e pressione Ctrl+C. Clique em “✦ Revisar trecho”, escolha a ação e use “Substituir no Docs”. Ctrl+Z desfaz.'
+    ? 'No Google Docs: selecione o trecho; o botão “✦ Revisar com IA” aparece. Escolha a ação e use “Substituir no Docs”. Ctrl+Z desfaz.'
     : 'Selecione um trecho: o botão “✦ Revisar com IA” aparece ao lado da seleção.';
 }
 

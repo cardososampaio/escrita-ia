@@ -12,6 +12,27 @@
 
 ---
 
+## 0. Estado de execução (atualizado em 2026-10-03)
+
+| Fase | Estado | Evidência |
+|---|---|---|
+| 0: higiene e correções | ✅ concluída | Todas as receitas aceitas pelo background; "Resumir" virou análise; saída `<revisao>` com preservação de espaços; diff com throttling; spike `debugger` removido |
+| 1: spike do Google Docs | ✅ concluída, **decisão A** | `GOOGLE_DOCS_STRATEGY_REPORT.md`. A leitura usou cópia **sintética** (melhor que o C1/C2 previsto: sem Ctrl+C, sem área de transferência, sem `clipboardWrite`) |
+| 2: GoogleDocsAdapter nativo | ✅ concluída | `src/editors/google-docs/`, 20+ testes, validado no Docs real (ler, substituir, Ctrl+Z, guarda, formatação) |
+| 3: UX estilo MaxAI | ✅ concluída | `src/ui/`: ícone automático na seleção, painel com instrução livre, streaming, diff, Substituir/Copiar/Mais curto/Mais formal, Esc, atalho `Ctrl+Shift+Y`, menu de contexto |
+| 4: providers BYOK | ✅ concluída | 11 presets, Anthropic nativo, "Listar modelos", chave lembrada opcional com `storage.local` restrito a `TRUSTED_CONTEXTS`. **Ollama real validado** (`LiquidAI/lfm2.5-350m`, `gemma4:e4b`). Uma regra `declarativeNetRequest` remove o `Origin` da extensão para servidores locais, contornando o 403 do Ollama sem configuração |
+| 5: recipes | ✅ concluída | Instrução livre, refinamentos, 6 ações de revisão e 5 de análise, "Meus comandos" (salvar/importar/exportar), teste de prompt injection. O prompt foi reescrito em formato simples (tarefa no system, trecho delimitado no user) depois de um modelo de 350M falhar com o formato JSON |
+| 6: E2E real + canário | ✅ concluída | `npm run test:e2e` (extensão real; 10 cenários; estável em execuções repetidas; `OLLAMA_MODEL=… ` acrescenta geração real), `npm run smoke -- <modelo>`, `npm run canary:docs` |
+| 7: beta | ⏳ parcial | README, INSTALL, PRIVACY e MANUAL_TESTS atualizados. **Pendente:** teste com um provedor pago (requer a chave do usuário), matriz manual completa no Docs (tabela, cabeçalho, notas, modo Sugestão) e material para a Chrome Web Store |
+
+Desvios em relação ao plano abaixo:
+1. A permissão `clipboardWrite` **não** foi necessária.
+2. O sinal `preventDefault` do paste foi trocado por releitura da seleção, porque o Docs não chama `preventDefault`.
+3. A colagem envia `text/html` além de `text/plain`, porque só com texto simples o Docs descarta espaços nas bordas.
+4. O ícone é ancorado na posição do `mouseup`, porque o Docs não expõe um retângulo para a seleção.
+5. Permissão nova `declarativeNetRequestWithHostAccess` (sem aviso de instalação), necessária para o Ollama funcionar sem `OLLAMA_ORIGINS`.
+6. O prompt deixou de ser JSON: a tarefa vai no system e o trecho, delimitado, no user.
+
 ## 1. Sumário executivo
 
 1. **O código atual é sólido em segurança, mas resolve o problema errado no Google Docs.** O fluxo implementado é: Ctrl+C, abrir a extensão, Ctrl+V num campo, "Localizar", escolher a ação e aplicar via Docs API. Ele exige que cada usuário crie um projeto no Google Cloud, configure um OAuth Client ID e recompile a extensão. São cerca de 6 passos por edição. O Ctrl+Z provavelmente não desfaz, porque a edição chega como alteração remota. Ninguém usaria isso no dia a dia.

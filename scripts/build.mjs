@@ -31,7 +31,7 @@ await cp(resolve(root, 'icons'), resolve(dist, 'icons'), { recursive: true });
 for (const file of ['manifest.json', 'popup.html', 'popup.css', 'panel.html', 'panel.css', 'options.html', 'options.css', 'LICENSE', 'README.md', 'THIRD_PARTY_REVIEW.md', 'THIRD_PARTY_NOTICES.md']) {
   await cp(resolve(root, file), resolve(dist, file));
 }
-for (const file of ['docs/INSTALL.md', 'docs/GOOGLE_DOCS_SPIKE.md', 'docs/GOOGLE_DOCS_SETUP.md', 'docs/PRIVACY_SECURITY.md']) {
+for (const file of ['docs/INSTALL.md', 'docs/GOOGLE_DOCS_MANUAL_TESTS.md', 'docs/GOOGLE_DOCS_SETUP.md', 'docs/PRIVACY_SECURITY.md']) {
   const target = resolve(dist, file);
   await mkdir(dirname(target), { recursive: true });
   await cp(resolve(root, file), target);

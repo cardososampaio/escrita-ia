@@ -1,3 +1,4 @@
+import { normalizeCustomPrompts, type CustomPrompt } from '../core/custom-prompts.js';
 import type { RecipeId, RecipeInput } from '../recipes/catalog.js';
 
 export interface GenerationHandlers {
@@ -44,6 +45,14 @@ export function startGeneration(recipeId: RecipeId, input: RecipeInput, handlers
     finished = true;
     port.disconnect();
   };
+}
+
+export async function fetchCustomPrompts(): Promise<CustomPrompt[]> {
+  try {
+    return normalizeCustomPrompts(await chrome.runtime.sendMessage({ type: 'GET_CUSTOM_PROMPTS' }));
+  } catch {
+    return [];
+  }
 }
 
 export interface ProviderSummary {

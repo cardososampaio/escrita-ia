@@ -47,19 +47,41 @@
       <p id="status" role="status" aria-live="polite" class="status"></p>
     </form>
 
+    <section class="box" aria-labelledby="commands-heading">
+      <h2 id="commands-heading">Meus comandos</h2>
+      <p class="hint">Instruções que você usa sempre e que aparecem como botões no painel. “Revisão” substitui o trecho; “Análise” só comenta.</p>
+      <ul id="command-list" class="commands"></ul>
+      <form id="command-form">
+        <label for="command-label">Nome do botão</label>
+        <input id="command-label" type="text" maxlength="60" required placeholder="ex.: Voz ativa">
+        <label for="command-instruction">Instrução</label>
+        <textarea id="command-instruction" maxlength="2000" rows="3" required placeholder="ex.: Reescreva usando voz ativa sempre que possível, sem mudar o sentido."></textarea>
+        <label for="command-mode">Tipo</label>
+        <select id="command-mode"><option value="revision">Revisão (substitui o trecho)</option><option value="analysis">Análise (não altera o texto)</option></select>
+        <div class="buttons">
+          <button class="primary" type="submit">Adicionar comando</button>
+          <button class="quiet" id="command-export" type="button">Exportar</button>
+          <label class="quiet file-button" for="command-import">Importar</label>
+          <input id="command-import" type="file" accept="application/json,.json" hidden>
+          <button class="quiet" id="command-examples" type="button">Adicionar exemplos</button>
+        </div>
+        <p id="command-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
     <section class="box">
       <h2>Como usar</h2>
       <ol>
         <li>Clique no ícone da extensão numa página e escolha <strong>Ativar neste site</strong> (no Google Docs, ative em <code>docs.google.com</code>).</li>
         <li>Selecione um trecho. Em páginas comuns, o botão <strong>✦ Revisar com IA</strong> aparece ao lado.</li>
-        <li><strong>No Google Docs:</strong> selecione o trecho e pressione <kbd>Ctrl</kbd>+<kbd>C</kbd>. O botão <strong>✦ Revisar trecho</strong> aparece; escolha a ação, confira o resultado e clique <strong>Substituir no Docs</strong>. <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.</li>
+        <li><strong>No Google Docs:</strong> selecione o trecho com o mouse (ou Shift+setas). O botão <strong>✦ Revisar com IA</strong> aparece; escolha a ação, confira o resultado e clique <strong>Substituir no Docs</strong>. <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.</li>
         <li>Atalho em qualquer site: <kbd id="shortcut">Ctrl+Shift+Y</kbd> (<a id="shortcuts-link" href="#">alterar atalho</a>). Também há “Revisar com IA” no menu do botão direito.</li>
       </ol>
     </section>
 
     <section class="box docs-setup" aria-labelledby="docs-heading">
       <h2 id="docs-heading">Google Docs: modo avançado (opcional)</h2>
-      <p>O modo padrão não precisa de nenhuma configuração: a extensão lê o trecho que você copia e cola a revisão sobre a seleção, como você faria à mão.</p>
+      <p>O modo padrão não precisa de nenhuma configuração: a extensão lê o trecho selecionado e cola a revisão sobre ele pelo próprio editor, como você faria à mão (sem usar sua área de transferência).</p>
       <p>O modo avançado usa a Google Docs API oficial para escrever no documento. Ele exige uma build com OAuth Client ID próprio (<code>docs/GOOGLE_DOCS_SETUP.md</code>), recusa trechos repetidos e as edições feitas por ele podem não ser desfeitas com Ctrl+Z.</p>
       <label class="check"><input id="docs-api-mode" type="checkbox"> Usar a Google Docs API para aplicar alterações</label>
       <button id="docs-connect" class="quiet" type="button">Conectar conta Google</button>

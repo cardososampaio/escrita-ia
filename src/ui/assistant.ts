@@ -2,7 +2,7 @@ import { diffWords } from 'diff';
 import { getRecipe, listMenuRecipes, type RecipeId, type RecipeInput } from '../recipes/catalog.js';
 import { extractRevisedText, matchEdgeWhitespace, stripRevisionTags } from '../recipes/output.js';
 import { copyText } from './clipboard.js';
-import { fetchProviderSummary, startGeneration } from './generation.js';
+import { fetchCustomPrompts, fetchProviderSummary, startGeneration } from './generation.js';
 import { placeNear, type UiRoot } from './root.js';
 
 export interface ApplyFeedback {
@@ -119,6 +119,10 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     (recipe.group === 'revisar' ? reviseRecipes : analysisRecipes).append(button);
   }
   const actionsBlock = el(doc, 'div', {}, el(doc, 'div', { className: 'group-label', textContent: 'Revisar' }), reviseRecipes);
+  const customRecipes = el(doc, 'div', { className: 'recipes' });
+  const customBlock = el(doc, 'div', {}, el(doc, 'div', { className: 'group-label', textContent: 'Meus comandos' }), customRecipes);
+  customBlock.hidden = true;
+  const customButtons: HTMLButtonElement[] = [];
 
   const status = el(doc, 'div', { className: 'status' });
   status.setAttribute('role', 'status');
@@ -145,7 +149,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
   result.hidden = true;
   const footer = el(doc, 'p', { className: 'hint', textContent: 'Nada é alterado sem clicar em “Substituir”. Ctrl+Z desfaz no editor.' });
 
-  const body = el(doc, 'div', { className: 'body' }, originalBox, manualBox, warning, ask, actionsBlock, analyses, status, result, footer);
+  const body = el(doc, 'div', { className: 'body' }, originalBox, manualBox, warning, ask, actionsBlock, customBlock, analyses, status, result, footer);
   panel.append(head, body);
   ui.layer.append(panel);
 
@@ -189,6 +193,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
       button.disabled = !hasSession || busy;
       button.classList.toggle('active', button === recipeButtons.get(chosenRecipe as RecipeId));
     }
+    for (const button of customButtons) button.disabled = !hasSession || busy;
     askInput.disabled = !hasSession || busy;
     askButton.disabled = !hasSession || busy;
     const revision = outputMode === 'revision';
@@ -435,6 +440,18 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
 
   showSession();
   placeNear(panel, options.anchor, doc, 'top-right');
+  void fetchCustomPrompts().then((prompts) => {
+    if (closed || !prompts.length) return;
+    for (const prompt of prompts) {
+      const button = el(doc, 'button', { type: 'button', textContent: prompt.label, title: prompt.instruction });
+      button.addEventListener('click', () => generate(prompt.mode === 'analysis' ? 'custom-analysis' : 'custom', { instruction: prompt.instruction }));
+      customButtons.push(button);
+      customRecipes.append(button);
+    }
+    customBlock.hidden = false;
+    refreshControls();
+    placeNear(panel, options.anchor, doc, 'top-right');
+  });
   void fetchProviderSummary().then((summary) => {
     if (closed) return;
     if (!summary || !summary.configured) {

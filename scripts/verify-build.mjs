@@ -20,7 +20,7 @@ const requiredStableFiles = [
   'assets/standard_fonts/LiberationSans-Regular.ttf',
   'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png',
   'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
-  'docs/INSTALL.md', 'docs/GOOGLE_DOCS_SPIKE.md', 'docs/GOOGLE_DOCS_SETUP.md', 'docs/PRIVACY_SECURITY.md',
+  'docs/INSTALL.md', 'docs/GOOGLE_DOCS_MANUAL_TESTS.md', 'docs/GOOGLE_DOCS_SETUP.md', 'docs/PRIVACY_SECURITY.md',
   'third-party/@mozilla/readability/LICENSE.md', 'third-party/diff/LICENSE', 'third-party/pdfjs-dist/LICENSE'
 ];
 for (const file of requiredStableFiles) await access(resolve(stableDir, file));

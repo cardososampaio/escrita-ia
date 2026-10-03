@@ -1,12 +1,13 @@
-# Configurar integração direta com Google Docs
+# Google Docs: modo avançado via Docs API (opcional)
 
-## O que esta integração faz — e não faz
+> **Você provavelmente não precisa disto.** O modo padrão da extensão já lê a seleção e substitui o trecho no Google Docs pelo próprio editor, sem configuração e com Ctrl+Z nativo (veja `README.md` e `GOOGLE_DOCS_STRATEGY_REPORT.md`). Este modo avançado existe para quem prefere que a escrita passe pela API oficial do Google.
 
-A interface do Google Docs não oferece a extensões comuns uma API pública para obter a seleção visual atual. Por isso, o fluxo seguro é explícito: no Docs, selecione o trecho e pressione **Ctrl+C**; abra a extensão e cole o texto; a extensão lê o documento pela Google Docs API e só continua se encontrar o texto exato uma única vez. Depois da revisão, **Aplicar ao Google Docs** envia uma substituição atômica condicionada à revisão capturada. Se o documento mudar, a seleção aparecer mais de uma vez, ou os índices não forem seguros, a escrita é recusada.
+## O que o modo avançado faz, e o que não faz
 
-A extensão não usa endpoints privados do editor, cookies ou a permissão `debugger` para esta integração. A API não revela qual ocorrência visual foi selecionada; a localização única do texto copiado é uma aproximação conservadora, não uma leitura direta do cursor. Conteúdo em cabeçalho/rodapé, seleção terminada em quebra de parágrafo e alguns limites estruturais são recusados. Undo/redo do Docs precisa ser testado por você num documento descartável.
-
-Sem OAuth configurado, ainda é possível colar texto para revisão e copiar a sugestão de volta manualmente; aplicação direta fica indisponível.
+Com o modo ligado nas opções, ao clicar em **Substituir no Docs** a extensão lê o documento pela Google Docs API, localiza o trecho selecionado (que precisa aparecer uma única vez) e envia um `batchUpdate` condicionado à revisão atual do documento. Ressalvas:
+- trechos repetidos, trechos que terminam em quebra de parágrafo, cabeçalhos e rodapés são recusados;
+- edições pela API podem **não** ser desfeitas com Ctrl+Z;
+- a formatação interna do trecho se perde.
 
 ## Pré-requisitos
 
@@ -34,7 +35,7 @@ Sem OAuth configurado, ainda é possível colar texto para revisão e copiar a s
    ```
 
 5. Recarregue `dist/` em `chrome://extensions`. Abra as opções da extensão e clique **Conectar conta Google**. A autorização pede o escopo `https://www.googleapis.com/auth/documents`, que concede leitura e edição de documentos Docs da conta autorizada. O token é gerenciado pelo Chrome Identity; a extensão não o grava em `storage.local` nem o inclui em mensagens/logs.
-6. Na página do Google Docs, clique no ícone da extensão e selecione **Ativar neste site** (permissão de origem). Depois, em um documento descartável, selecione e copie um trecho único do corpo principal (não comentários/cabeçalho/rodapé); abra o acionador da extensão, cole e clique **Localizar seleção única no documento**. A extensão não consegue verificar a origem do conteúdo colado. Confira trecho/título, escolha uma tarefa, revise original e diff; só então clique **Aplicar ao Google Docs**.
+6. Nas opções, marque **Usar a Google Docs API para aplicar alterações**. Na página do Google Docs, ative o site pelo ícone da extensão, selecione um trecho único num documento descartável, gere a revisão e clique em **Substituir no Docs**.
 7. Confira prefixo/sufixo, formatação e histórico. Teste Ctrl+Z e Ctrl+Y numa cópia descartável. O comportamento de undo ainda não é atestado por teste real desta extensão.
 
 ## Chaves dos provedores de IA

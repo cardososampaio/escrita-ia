@@ -1,67 +1,86 @@
-# Escrita Acadêmica — extensão Chromium
+# ✦ Escrita Acadêmica: extensão Chromium
 
-Extensão Manifest V3 para leitura e escrita acadêmica assistidas por IA, com revisão humana antes de qualquer alteração. A arquitetura mantém separadas as recipes, os providers, os content extractors e os editor adapters.
+Revise trechos com **a IA que você escolher, usando a sua própria chave de API**, e cole o resultado de volta: no **Google Docs** ou em qualquer editor da web. O fluxo é o de ferramentas como MaxAI ou TextCortex:
 
-## Estado da versão
+> selecionar o texto → ✦ **Revisar com IA** → escolher a ação (ou escrever uma instrução) → conferir o resultado e as diferenças → **Substituir**. Ctrl+Z desfaz.
 
-Versão em desenvolvimento em `dist/`: acionador de seleção em páginas autorizadas, revisão lado a lado, diff, regeneração, cancelamento, cópia e substituição em `textarea`, `input` e `contenteditable`; recipes acadêmicas; Ollama e endpoints OpenAI-compatible; extração de páginas, transcrições visíveis do YouTube e PDFs locais pelo painel lateral.
+Nada é alterado sem o seu clique. A extensão não tem servidor: o texto vai do seu navegador direto para o provedor que você configurou.
 
-**Google Docs: fluxo direto implementado, mas ainda não validado ao vivo.** A extensão não consegue ler a seleção visual do Docs por uma API pública; o fluxo pede Ctrl+C/Ctrl+V, localiza uma correspondência única via Google Docs API, mostra o diff e só aplica depois do clique explícito, com controle de revisão. Exige OAuth Client ID configurado na build. Não use em documentos importantes antes do protocolo em `docs/GOOGLE_DOCS_SPIKE.md` passar num documento descartável real.
+## O que funciona
 
-ChatGPT via login do plano não está implementado. A API da OpenAI pode ser configurada como endpoint OpenAI-compatible, com credencial de API independente. Não há cookies, tokens de sessão do ChatGPT, scraping de endpoints privados ou envio automático.
+- **Google Docs (modo nativo, sem configuração extra):** lê a seleção e cola a revisão pelo próprio editor. O Docs registra a mudança no histórico, então Ctrl+Z desfaz em um passo. A área de transferência não é usada. Validado num Google Doc real em 2026-10-03 (veja [GOOGLE_DOCS_STRATEGY_REPORT.md](GOOGLE_DOCS_STRATEGY_REPORT.md)).
+- **Editores comuns** (`textarea`, `input`, `contenteditable`): substituição com undo nativo. Em páginas que não são editores, a revisão pode ser copiada.
+- **Provedores (BYOK):** o Ollama local funciona sem configuração extra (validado com `LiquidAI/lfm2.5-350m` e `gemma4:e4b`). Também OpenAI, Anthropic (API nativa), Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, Ollama e LM Studio (locais), qualquer endpoint compatível com OpenAI, e um modo de demonstração sem IA. O botão "Listar modelos" consulta o provedor sem enviar nenhum texto seu.
+- **Ações:**
+  - *Revisar* (substituem o trecho): corrigir gramática, melhorar clareza, tornar mais conciso, revisão leve preservando a voz, mais formal, traduzir para inglês acadêmico, instrução livre.
+  - *Analisar* (só leitura): resumo, argumento e evidências, coerência metodológica, parecer, auditoria de citações.
+  - Refinamentos: "Mais curto" e "Mais formal".
+  - **Meus comandos:** salve instruções próprias como botões do painel, com importação e exportação em JSON.
+- **Atalho** `Ctrl+Shift+Y` (configurável) e item **Revisar com IA** no menu do botão direito, fora do Docs.
+- **Espaço de leitura** (painel lateral): resumo e perguntas sobre a página atual, a transcrição visível do YouTube ou um PDF local.
 
-## Instalação manual
+## Instalação
 
-Requisitos: Node.js e npm; Chrome/Chromium com mínimo declarado **125**. Esse piso acompanha o build legacy do PDF.js (upstream declara Chrome 125+), mas não significa que esta extensão tenha sido executada especificamente no Chrome 125; o E2E não certifica a versão mínima.
+Requisitos: Node.js 22+ e Chrome/Chromium 125+.
 
 ```bash
 npm install
 npm run build
 ```
 
-No Chrome: abra `chrome://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta `dist/`. Depois, no site que quiser usar, clique no ícone da extensão e em **Ativar neste site**. A permissão de leitura é solicitada por origem; não é concedido acesso amplo automaticamente.
+1. Abra `chrome://extensions`, ative o **Modo do desenvolvedor** e clique em **Carregar sem compactação**. Selecione a pasta `dist/`.
+2. As opções abrem sozinhas: escolha o provedor, cole sua chave e clique em **Salvar**. Se quiser, marque "Lembrar a chave neste computador".
+3. Em cada site, inclusive `docs.google.com`, clique no ícone da extensão e em **Ativar neste site**. O acesso é pedido por site.
 
-Para habilitar a integração direta com Google Docs, siga [`docs/GOOGLE_DOCS_SETUP.md`](docs/GOOGLE_DOCS_SETUP.md). A build padrão, sem Client ID OAuth, mantém revisão e cópia manual, mas não autoriza leitura/escrita direta via Docs API.
+Passo a passo com imagens e dicas: [docs/INSTALL.md](docs/INSTALL.md).
 
-A build legada `dist-docs-experimental/` existe apenas para preservar um spike antigo de Chrome DevTools Protocol; pede a permissão de alto alcance `debugger`, não é necessária para a integração nova e não deve ser usada como build de trabalho.
-Configuração de modelo: abra **Configurar provedor**. Ollama usa sua API nativa; o padrão local é `http://127.0.0.1:11434`. Endpoints remotos precisam usar HTTPS; HTTP só é aceito para `localhost`, `127.0.0.1` ou `[::1]`. URLs com credenciais, parâmetros ou fragmentos são recusadas. Endpoints OpenAI-compatible usam `/chat/completions`. **Testar conexão** consulta somente `/models` (OpenAI-compatible) ou `/api/tags` (Ollama), sem enviar texto; alguns provedores não expõem lista de modelos, então a primeira geração confirma a configuração. A extensão pede acesso somente à origem do endpoint. A chave, quando necessária, fica em `chrome.storage.session` e é removida ao encerrar a sessão do navegador.
+## Segurança e privacidade (resumo)
 
-## Desenvolvimento e verificação
+- Permissões instaladas: `activeTab`, `contextMenus`, `declarativeNetRequestWithHostAccess` (só para remover o cabeçalho `Origin` das chamadas da extensão a servidores locais como o Ollama), `scripting`, `sidePanel`, `storage`. O acesso a sites e provedores é pedido por origem. `identity` só existe no modo avançado opcional da Docs API.
+- A chave de API fica no service worker e nas opções, nunca na página. Por padrão vive só na sessão; ao marcar "lembrar", vai para o armazenamento local restrito à extensão.
+- No Docs, a escrita só acontece depois de reler a seleção e confirmar que é exatamente o trecho revisado. Qualquer tecla ou clique no documento depois da captura invalida a aplicação.
+- Detalhes em [docs/PRIVACY_SECURITY.md](docs/PRIVACY_SECURITY.md).
+
+## Desenvolvimento
 
 ```bash
 npm run typecheck
 npm test
 npm run build
 npm run test:e2e
+npm run verify
+npm run canary:docs
+npm run smoke -- LiquidAI/lfm2.5-350m:latest
 ```
 
-`npm run test:e2e` cria uma build de teste com permissão limitada ao servidor local de fixture, injeta o content script empacotado em um Chrome com perfil temporário isolado e simula o provider. Ele cobre foco e navegação por teclado do diálogo, recusa de uma seleção obsoleta, preview, aplicação e undo em textarea. **Não carrega a extensão MV3 como extensão instalada nem valida Google Docs.**
+- `npm test`: testes unitários com Vitest e jsdom, incluindo uma simulação do Docs calibrada pelo spike real.
+- `npm run test:e2e`: carrega a **extensão real** no Chromium do Playwright e testa textarea, o Docs simulado e a página de opções. Exige `npx playwright-core install chromium` uma vez.
+- `npm run canary:docs`: gera o script de verificação para rodar no Google Docs real ([docs/GOOGLE_DOCS_MANUAL_TESTS.md](docs/GOOGLE_DOCS_MANUAL_TESTS.md)).
 
-## Estrutura principal
+### Estrutura
 
-- `src/editors/`: captura, validação de contexto e substituição em editores DOM; `google-docs-api.ts` faz mapeamento único de texto copiado e substituição condicionada à revisão.
-- `src/extractors/`: leitura de páginas, transcrição já visível e PDF local.
-- `src/providers/`: Ollama, OpenAI-compatible e provider de demonstração sem rede.
-- `src/recipes/`: tarefas acadêmicas independentes do provedor.
-- `src/background.ts`: permissões, OAuth Google Docs, chamadas seguras de provider e gateway da Docs API.
-- `src/content.ts`: acionador de seleção, preview e interface de revisão.
-- `src/panel.ts` / `src/options.ts`: painel lateral de leitura e configuração local.
-- `PLAN.md`: plano recebido e preservado para rastreabilidade.
-- `README.md`: visão geral e comandos de build.
-- `docs/INSTALL.md`: instalação manual e primeiro uso.
-- `docs/GOOGLE_DOCS_SETUP.md`: configuração de OAuth, autorização e uso do fluxo Docs.
-- `docs/PRIVACY_SECURITY.md`: fluxo de dados, chaves e permissões.
-- `THIRD_PARTY_REVIEW.md`: análise arquitetural e de licenças dos projetos de referência.
-- `THIRD_PARTY_NOTICES.md`: dependências efetivamente empacotadas.
+```text
+src/background.ts              service worker: permissões, geração (streaming), atalho, menu, Docs API opcional
+src/content.ts                 orquestra a página: ícone, painel, editores DOM e Google Docs
+src/ui/                        ícone flutuante, painel do assistente, cópia, cliente de geração
+src/editors/dom.ts             textarea / input / contenteditable
+src/editors/google-docs/       adapter nativo do Docs (cópia/colagem sintéticas, guarda, verificação)
+src/editors/google-docs-api.ts modo avançado via Google Docs API (opcional)
+src/providers/                 OpenAI-compatible, Anthropic, Ollama, presets, teste de conexão
+src/recipes/                   ações acadêmicas e extração da saída <revisao>
+src/extractors/                página, YouTube e PDF (painel lateral)
+```
+
+Planos e decisões: [opus55.md](opus55.md) (plano vigente), [GOOGLE_DOCS_STRATEGY_REPORT.md](GOOGLE_DOCS_STRATEGY_REPORT.md), [AGENTS.md](AGENTS.md), [PLAN.md](PLAN.md) (histórico).
 
 ## Limites conhecidos
 
-- Google Docs exige OAuth configurado na build e fluxo explícito Ctrl+C/Ctrl+V; a localização usa correspondência exata única, não a seleção visual ativa. API, formatação e undo ainda não foram testados ao vivo; veja `docs/GOOGLE_DOCS_SPIKE.md`.
-- Páginas somente de leitura permitem gerar/copy, não substituir conteúdo da página.
-- PDF é importado por arquivo local no painel (máx. 100 MB e 1.000 páginas; texto limitado a 120.000 caracteres). A extensão não captura automaticamente o PDF exibido no visualizador interno do Chrome.
-- YouTube: extrai somente segmentos de transcrição presentes no DOM após o usuário abrir a transcrição; não chama endpoints privados.
-- ChatGPT por login de plano, sincronização em nuvem, providers adicionais e extração automática de conteúdo de vídeo estão fora desta versão.
+- No Google Docs, a substituição usa texto simples: negrito ou itálico **internos** ao trecho e links se perdem. O painel avisa antes. A formatação do entorno é mantida.
+- Cabeçalho, rodapé, notas de rodapé, tabelas e o modo "Sugestão" do Docs ainda não estão na matriz de testes manuais. Teste num documento descartável antes de usar.
+- O modo nativo depende da estrutura interna do Docs. Se o Google mudá-la, a extensão passa sozinha para colagem manual (Copiar + Ctrl+V) até a atualização.
+- A geração real foi validada com o Ollama local. OpenAI, Anthropic e os demais provedores pagos são testados com os formatos de streaming documentados, mas ainda não com uma chave real.
+- Modelos muito pequenos (centenas de milhões de parâmetros) seguem o formato, mas corrigem pouco. Para revisão acadêmica, prefira modelos maiores.
 
 ## Licença
 
-MIT, adotada como licença inicial; titularidade/copyright devem ser confirmados antes de uma publicação pública.
+MIT. A titularidade/copyright deve ser confirmada antes de uma publicação pública.

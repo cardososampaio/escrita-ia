@@ -116,12 +116,16 @@ try {
   await page.evaluate(() => window.__fakeDocs.select(2, 13));
   const launcher = page.getByRole('button', { name: 'Revisar com IA' });
   await launcher.waitFor();
+  await page.screenshot({ path: resolve(root, 'test-results/docs-launcher.png') });
   await launcher.click();
   await dialog.waitFor();
   const original = await page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.original-text')?.textContent);
   assert.equal(original, 'comparação ', `Leitura da seleção do Docs incorreta (mundo isolado → página): ${JSON.stringify(original)}`);
   await dialog.getByRole('button', { name: 'Corrigir gramática' }).click();
   await page.waitForFunction(() => !document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.disabled);
+  await page.screenshot({ path: resolve(root, 'test-results/docs-panel.png') });
+  await dialog.getByRole('tab', { name: 'Diferenças' }).click();
+  await page.screenshot({ path: resolve(root, 'test-results/docs-panel-diff.png') });
   await dialog.getByRole('button', { name: 'Substituir no Docs' }).click();
   await page.getByText('Aplicado no Google Docs').waitFor({ timeout: 5_000 });
   const docsText = await page.evaluate(() => window.__fakeDocs.text());
@@ -158,13 +162,76 @@ try {
   // ---------- Página de opções ----------
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.setViewportSize({ width: 1000, height: 1300 });
   await options.locator('#preset').selectOption('anthropic');
+  await options.screenshot({ path: resolve(root, 'test-results/options.png'), fullPage: true });
   assert.equal(await options.locator('#base-url').inputValue(), 'https://api.anthropic.com');
   assert.equal(await options.locator('#key-fields').isVisible(), true);
   await options.locator('#preset').selectOption('ollama');
   assert.equal(await options.locator('#key-fields').isVisible(), false);
+  await options.locator('#command-examples').click();
+  await options.locator('#command-list').getByText('Voz ativa · revisão').waitFor();
+  await options.locator('#command-label').fill('Resumo em uma frase');
+  await options.locator('#command-instruction').fill('Resuma o trecho em uma frase.');
+  await options.locator('#command-mode').selectOption('analysis');
+  await options.getByRole('button', { name: 'Adicionar comando' }).click();
+  await options.locator('#command-list').getByText('Resumo em uma frase · análise').waitFor();
   await options.close();
-  pass('options-presets');
+  pass('options-presets-and-commands');
+
+  await page.goto('http://127.0.0.1:43119/editor.html');
+  await page.waitForFunction(() => !!document.querySelector('#academic-writing-assistant-root'));
+  await page.locator('#draft').evaluate((field) => { field.focus(); field.setSelectionRange(3, 11); field.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
+  await page.getByRole('button', { name: 'Revisar com IA' }).click();
+  await dialog.getByRole('button', { name: 'Resumo em uma frase' }).click();
+  await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO — SEM IA]'));
+  assert.equal(await page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.hidden), true, 'Comando de análise não pode oferecer Substituir.');
+  await page.keyboard.press('Escape');
+  pass('custom-commands-in-panel');
+
+  // ---------- Provedor real (opcional): OLLAMA_MODEL=nome-do-modelo ----------
+  if (process.env.OLLAMA_MODEL) {
+    const model = process.env.OLLAMA_MODEL;
+    const options2 = await context.newPage();
+    await options2.goto(`chrome-extension://${extensionId}/options.html`);
+    await options2.locator('#preset').selectOption('ollama');
+    await options2.locator('#list-models').click();
+    await options2.locator('#status').filter({ hasText: /modelo\(s\) disponível/ }).waitFor({ timeout: 20_000 });
+    await options2.locator('#model').fill(model);
+    await options2.getByRole('button', { name: 'Salvar' }).click();
+    await options2.locator('#status').filter({ hasText: 'Salvo' }).waitFor({ timeout: 10_000 });
+    await options2.close();
+    pass('ollama-list-models-and-save', { model });
+
+    await page.goto('http://127.0.0.1:43119/editor.html');
+    await page.waitForFunction(() => !!document.querySelector('#academic-writing-assistant-root'));
+    await page.locator('#draft').evaluate((field) => {
+      field.value = 'Introdução: os dado mostra que a participação politica aumentou muito nos ultimos anos.';
+      field.focus();
+      field.setSelectionRange(12, field.value.length);
+      field.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    await page.getByRole('button', { name: 'Revisar com IA' }).click();
+    await dialog.getByText('Ollama (local)').first().waitFor();
+    await dialog.getByRole('button', { name: 'Corrigir gramática' }).click();
+    await page.waitForFunction(() => {
+      const root = document.querySelector('#academic-writing-assistant-root')?.shadowRoot;
+      const status = root?.querySelector('.status');
+      return (root && !root.querySelector('.apply')?.disabled) || status?.classList.contains('error');
+    }, undefined, { timeout: 120_000 });
+    const outcome = await page.evaluate(() => {
+      const root = document.querySelector('#academic-writing-assistant-root')?.shadowRoot;
+      return { status: root?.querySelector('.status')?.textContent ?? '', output: root?.querySelector('.output')?.textContent ?? '' };
+    });
+    assert(!/HTTP 403|recusou/.test(outcome.status), `Ollama recusou a origem da extensão: ${outcome.status}`);
+    assert(outcome.output.trim() && !outcome.output.includes('DEMONSTRAÇÃO'), `Sem resposta real do modelo: ${JSON.stringify(outcome)}`);
+    await dialog.getByRole('button', { name: 'Substituir', exact: true }).click();
+    const final = await page.locator('#draft').inputValue();
+    assert(final.startsWith('Introdução: '), `Prefixo fora da seleção mudou: ${final}`);
+    await page.locator('#draft').press('Control+z');
+    assert.equal(await page.locator('#draft').inputValue(), 'Introdução: os dado mostra que a participação politica aumentou muito nos ultimos anos.');
+    pass('ollama-real-generation-apply-undo', { status: outcome.status, output: outcome.output.slice(0, 200), final: final.slice(0, 200) });
+  }
 
   console.log(JSON.stringify({ e2e: 'PASS', results }, null, 2));
 } catch (error) {

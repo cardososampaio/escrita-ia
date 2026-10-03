@@ -93,7 +93,7 @@ function initialize(): void {
   let lastPointer: DOMRect | null = null;
   if (onDocs) {
     document.addEventListener('mouseup', (event) => {
-      if (!ui.isOwnEvent(event)) lastPointer = new DOMRect(event.clientX, event.clientY + 6, 0, 0);
+      if (!ui.isOwnEvent(event)) lastPointer = new DOMRect(event.clientX, event.clientY + 14, 0, 0);
     }, true);
     document.addEventListener('scroll', () => { lastPointer = null; }, { capture: true, passive: true });
   }

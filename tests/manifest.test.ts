@@ -11,7 +11,7 @@ const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'manifest.json')
 
 describe('extension manifest permission boundary', () => {
   it('requests only the minimal stable permission set', () => {
-    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
+    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'contextMenus', 'declarativeNetRequestWithHostAccess', 'scripting', 'sidePanel', 'storage']);
   });
 
   it('keeps high-power and account permissions out of the default install', () => {

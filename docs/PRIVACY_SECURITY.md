@@ -1,34 +1,46 @@
 # Privacidade e segurança
 
-## Dados que podem sair do navegador
+## O que sai do navegador
 
-- Ao gerar uma sugestão com Ollama ou endpoint OpenAI-compatible, a extensão envia ao endereço configurado pelo usuário o texto selecionado ou o conteúdo que foi extraído/importado, a recipe escolhida, o contexto incluído e, quando disponível, título e URL de origem. A aplicação não envia isso a um provedor até o usuário iniciar a geração.
-- Em endpoint remoto, a retenção e o uso desses dados dependem do operador do endpoint e dos termos do provedor. Não use material confidencial, sob embargo ou identificável sem autorização institucional e sem verificar o contrato do provedor.
-- Provider **Demonstração (sem IA)** é local e não faz requisição de rede.
-- Ollama pode apontar para um servidor local, mas a extensão não controla logs, telemetria ou acesso de rede do próprio servidor Ollama.
-- O teste de conexão do provider faz apenas uma requisição GET à lista de modelos (`/models` ou `/api/tags`) e não envia prompts, seleção, documento ou texto de usuário.
-- Com Google Docs OAuth ativado, a extensão baixa o conteúdo do documento pela Docs API para localizar a seleção copiada; esse conteúdo fica em memória durante a operação e não é enviado inteiro ao provider de IA. A geração recebe somente o trecho importado e os campos explicitamente montados pela recipe. A aplicação envia a substituição confirmada à Docs API.
-- O escopo Google OAuth `https://www.googleapis.com/auth/documents` permite ler e editar os documentos da conta autorizada. Conceda-o apenas se confiar nesta build; sem OAuth configurado, a aplicação direta fica indisponível.
+- **Só quando você aciona uma ação**, e só para o provedor configurado nas opções. A requisição leva:
+  - o trecho selecionado;
+  - a ação escolhida (ou sua instrução livre);
+  - até cerca de 500 caracteres de contexto ao redor, em editores comuns (no Google Docs só o trecho é enviado);
+  - título e URL da página.
+- A extensão não tem servidor próprio, não coleta telemetria e não grava o texto do usuário em armazenamento persistente.
+- Retenção e uso dos dados dependem do provedor escolhido. Não envie material confidencial, sob embargo ou identificável sem autorização e sem conferir os termos do provedor. Para processamento local, use Ollama ou LM Studio.
+- **Testar conexão** e **Listar modelos** fazem só um `GET` à lista de modelos, sem texto seu.
+- O modo **Demonstração** não faz nenhuma requisição de rede.
 
-## Armazenamento local
+## Chaves de API
 
-- URLs de provedores são revalidadas no momento do uso, não apenas ao salvar: HTTP remoto, credenciais, parâmetros e fragmentos são recusados; o caminho da requisição é montado sem sair da origem configurada.
-- O processo em segundo plano valida cada solicitação (receita suportada, texto não vazio e limites de tipo/tamanho para texto, contexto, título e URL de origem) antes de enviar dados ao provedor.
-- A alteração de provedor/chave é ordenada para que a configuração só seja gravada depois do tratamento da chave de sessão; em falhas de armazenamento, o código tenta restaurar a chave anterior e não avança intencionalmente para uma configuração incompatível.
-- O corpo de uma resposta HTTP de erro não é encaminhado à interface, pois o provedor pode repetir o prompt ou incluir dados de diagnóstico. Respostas em streaming só são aceitas após `[DONE]` (OpenAI-compatible) ou `done: true` (Ollama); saída incompleta não pode ser aplicada.
-- A importação de PDF é local e limitada a 100 MB, 1.000 páginas e 120.000 caracteres extraídos.
-- Chave de API fica em `chrome.storage.session`, não é colocada no `localStorage` da página nem injetada no content script, e é removida quando a sessão da extensão termina. Ela ainda deve ser tratada como segredo durante a sessão.
-- O texto selecionado e os documentos extraídos não são gravados em armazenamento persistente pela extensão.
+- Por padrão, a chave fica em `chrome.storage.session`, só na memória do navegador. Ela é apagada ao fechar o navegador e é inacessível a content scripts.
+- Com **Lembrar a chave neste computador**, ela vai para `chrome.storage.local`. O service worker restringe esse armazenamento a contextos da extensão (`setAccessLevel: TRUSTED_CONTEXTS`). A chave fica no perfil do Chrome **sem criptografia própria**; quem controla o computador e o perfil pode lê-la.
+- A chave é lida só pelo service worker, no momento da requisição. Nunca vai para a página, para mensagens ao content script ou para logs. Corpos de resposta de erro dos provedores não são exibidos, porque podem repetir o prompt.
+- Endpoints remotos exigem HTTPS. HTTP é aceito só em `localhost`, `127.0.0.1` e `[::1]`.
+
+## Google Docs
+
+- **Modo nativo (padrão):** a extensão pede ao próprio editor que serialize a seleção atual num evento de cópia **sintético**, o que não lê nem altera a sua área de transferência. Depois entrega a revisão como uma colagem sintética, que o Docs registra no histórico (Ctrl+Z desfaz).
+- Antes de escrever, a seleção é **relida** e precisa ser idêntica ao trecho revisado. Qualquer tecla ou clique no documento depois da captura invalida a aplicação. Cada sugestão é aplicada no máximo uma vez, e nunca há uma segunda tentativa automática.
+- Não são usados cookies, tokens, endpoints privados, a permissão `debugger` nem acesso amplo a sites.
+- **Modo avançado (opcional, desligado):** usa a Google Docs API com OAuth (escopo `documents`, leitura e edição dos documentos da conta). Exige build com Client ID próprio e a permissão opcional `identity`. Veja `docs/GOOGLE_DOCS_SETUP.md`.
 
 ## Permissões
 
-- A build estável declara `activeTab`, `scripting`, `storage`, `sidePanel` e `identity`; host access é solicitado por origem do provider ou `docs.googleapis.com` após ação explícita.
-- A build legada `dist-docs-experimental` acrescenta `debugger` para o spike antigo; essa permissão é de alto alcance e a build não faz parte do fluxo Docs novo.
-- A extensão não captura cookies, tokens do ChatGPT, conteúdo de endpoints privados ou clipboard silenciosamente. Para Docs, a pessoa copia/cola a seleção de forma explícita.
+| Permissão | Por quê |
+|---|---|
+| `activeTab` | Abrir o assistente pelo atalho ou pelo menu na aba atual, sem acesso permanente ao site |
+| `scripting` | Injetar o assistente nos sites que você ativou |
+| `storage` | Guardar configuração do provedor, sites ativados e, se você quiser, a chave |
+| `contextMenus` | Item "Revisar com IA" no menu do botão direito |
+| `declarativeNetRequestWithHostAccess` | Remover o cabeçalho `Origin` só das requisições da própria extensão ao servidor local configurado (o Ollama recusa a origem `chrome-extension://`). Não afeta páginas da web |
+| `sidePanel` | Espaço de leitura |
+| Acesso a sites (opcional, por origem) | Pedido quando você ativa um site ou salva um provedor |
+| `identity` (opcional) | Só no modo avançado da Docs API |
 
-## Limitações de segurança
+## Limitações
 
-- Conteúdo de páginas, PDFs e transcrições é dado não confiável; pode conter instruções maliciosas dirigidas ao modelo. O prompt pede que o conteúdo seja tratado como dado, mas isso não é uma barreira formal contra prompt injection.
-- Sempre confira texto, diff, fatos, nomes, citações e referências antes de aceitar. O provider pode alterar o sentido ou produzir erro factual.
-- O fluxo Google Docs é uma correspondência conservadora de texto copiado, não leitura do range visual. Ele pode recusar estruturas não suportadas; OAuth, escrita, formatação e undo ainda não foram validados em documento real.
-- Este documento registra a inspeção do código-fonte local e não é uma auditoria de segurança independente.
+- Conteúdo de páginas, PDFs e transcrições é dado não confiável e pode conter instruções dirigidas ao modelo. O prompt trata esse conteúdo como dado JSON e nada é aplicado sem o seu clique, mas isso não é uma barreira formal contra prompt injection.
+- Sempre confira fatos, nomes, citações e referências na sugestão antes de aceitar.
+- Este documento descreve o código-fonte local; não é uma auditoria independente.

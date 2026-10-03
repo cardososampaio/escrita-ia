@@ -10,7 +10,7 @@ const testDist = resolve(root, 'dist-test');
 await rm(testDist, { recursive: true, force: true });
 await cp(dist, testDist, { recursive: true });
 const manifest = JSON.parse(await readFile(resolve(testDist, 'manifest.json'), 'utf8'));
-manifest.host_permissions = ['http://127.0.0.1:43119/*', 'https://docs.google.com/document/*'];
+manifest.host_permissions = ['http://127.0.0.1:43119/*', 'https://docs.google.com/document/*', 'http://127.0.0.1:11434/*'];
 manifest.content_scripts = [{ matches: ['http://127.0.0.1:43119/*', 'https://docs.google.com/document/*'], js: ['content.js'], run_at: 'document_idle' }];
 await writeFile(resolve(testDist, 'manifest.json'), JSON.stringify(manifest, null, 2));
 console.log(`Manifest de teste criado em ${testDist}.`);
