@@ -8,6 +8,8 @@ export interface ProviderSettingsConfig {
   presetId?: string;
   /** Quando verdadeiro, a chave fica em storage.local (persistente); senão, em storage.session. */
   rememberKey?: boolean;
+  /** Respostas rápidas: desliga/minimiza o raciocínio do modelo. Padrão: ligado. */
+  fastMode?: boolean;
 }
 
 export interface ProviderSettingsStorage {

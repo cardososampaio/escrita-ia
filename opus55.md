@@ -25,6 +25,15 @@
 | 6: E2E real + canário | ✅ concluída | `npm run test:e2e` (extensão real; 10 cenários; estável em execuções repetidas; `OLLAMA_MODEL=… ` acrescenta geração real), `npm run smoke -- <modelo>`, `npm run canary:docs` |
 | 7: beta | ⏳ parcial | README, INSTALL, PRIVACY e MANUAL_TESTS atualizados. **Pendente:** teste com um provedor pago (requer a chave do usuário), matriz manual completa no Docs (tabela, cabeçalho, notas, modo Sugestão) e material para a Chrome Web Store |
 
+Rodada de 2026-10-03 (retorno do usuário):
+- Ícone ancorado só no cursor próprio (os colaboradores também têm cursor) e Docs ativo na instalação.
+- Ollama Cloud.
+- Lista de modelos com seleção real, em vez da sugestão que filtrava.
+- “Respostas rápidas”: raciocínio desligado ou no mínimo por provedor, com nova tentativa sem o parâmetro em caso de HTTP 400. Causa da lentidão do DeepSeek: raciocínio ligado por padrão com esforço alto.
+- Remoção do raciocínio vazado (`<think>`).
+- Mensagens de erro do provedor para 400/404/422.
+- “Colar abaixo” validado no Docs real.
+
 Desvios em relação ao plano abaixo:
 1. A permissão `clipboardWrite` **não** foi necessária.
 2. O sinal `preventDefault` do paste foi trocado por releitura da seleção, porque o Docs não chama `preventDefault`.

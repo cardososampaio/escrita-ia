@@ -13,6 +13,8 @@ interface StoredProviderConfig {
   model: string;
   presetId?: string;
   rememberKey?: boolean;
+  /** Respostas rápidas: desliga/minimiza o raciocínio do modelo. Padrão: ligado. */
+  fastMode?: boolean;
 }
 
 const SESSION_KEY = 'providerApiKey';
@@ -119,12 +121,12 @@ async function resolveProviderConfig(): Promise<ProviderConfig> {
   const apiKey = await readApiKey();
   if (config.type === 'ollama') {
     if (!apiKey && getPreset(config.presetId)?.needsKey) throw new Error('A chave do Ollama Cloud não está configurada nesta sessão. Informe-a nas opções.');
-    return { type: 'ollama', baseUrl: url.toString(), model: config.model.trim(), apiKey };
+    return { type: 'ollama', baseUrl: url.toString(), model: config.model.trim(), apiKey, fast: config.fastMode !== false };
   }
   if (!apiKey && getPreset(config.presetId)?.needsKey) {
     throw new Error('A chave de API não está configurada nesta sessão. Informe a chave nas opções (ou marque “Lembrar neste computador”).');
   }
-  return { type: config.type, baseUrl: url.toString(), model: config.model.trim(), apiKey };
+  return { type: config.type, baseUrl: url.toString(), model: config.model.trim(), apiKey, fast: config.fastMode !== false };
 }
 
 async function providerSummary(): Promise<{ configured: boolean; label: string; model: string; local: boolean }> {
@@ -302,9 +304,15 @@ chrome.runtime.onConnect.addListener((port) => {
       const providerConfig = await resolveProviderConfig();
       const messages = buildMessages(request.recipeId, request.input);
       send({ type: 'status', text: 'Aguardando o modelo…' });
+      let reasoningAnnounced = false;
       const text = await generateText(providerConfig, messages, {
         signal: controller.signal,
-        onToken: (token) => { if (!send({ type: 'token', token })) controller.abort(); }
+        onToken: (token) => { if (!send({ type: 'token', token })) controller.abort(); },
+        onReasoning: () => {
+          if (reasoningAnnounced) return;
+          reasoningAnnounced = true;
+          send({ type: 'status', text: 'O modelo está raciocinando antes de responder…', reasoning: true });
+        }
       });
       send({ type: 'done', text });
     } catch (error) {

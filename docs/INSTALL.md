@@ -26,7 +26,8 @@ As opções abrem na primeira instalação. Depois, use o ícone da extensão �
 
 1. Escolha o provedor: Ollama (local), Ollama Cloud (chave em ollama.com/settings/keys), OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, LM Studio ou "Outro endpoint compatível com OpenAI".
 2. Cole sua chave de API. O link "Onde obter uma chave" leva à página do provedor.
-3. Clique em **Listar modelos** e escolha um no campo "Modelo", ou digite o ID exato.
+3. Clique em **Listar modelos** e escolha na lista "Modelo" (ou "Outro ID" para digitar).
+   Deixe **Respostas rápidas** marcado: revisões não precisam do “raciocínio” do modelo, que pode multiplicar o tempo de espera.
 4. Opcional: marque **Lembrar a chave neste computador** para não precisar colá-la de novo ao reabrir o navegador.
 5. Clique em **Salvar**. O Chrome pede permissão só para o endereço do provedor.
 6. **Testar conexão** confirma o acesso sem enviar nenhum texto seu.
@@ -47,7 +48,7 @@ Sem ativar, o atalho `Ctrl+Shift+Y` e o menu do botão direito funcionam pontual
 1. Selecione o trecho (mouse ou Shift+setas). Aparece o botão **✦ Revisar com IA**.
 2. Clique e escolha uma ação, ou escreva uma instrução ("deixe mais direto") e pressione Enter.
 3. Confira o **Texto final** e as **Diferenças**. Use "Mais curto" ou "Mais formal" para refinar.
-4. Clique em **Substituir no Docs**. Para desfazer, Ctrl+Z.
+4. Clique em **Substituir no Docs** ou em **Colar abaixo** (mantém o original e insere a sugestão na linha de baixo). Para desfazer, Ctrl+Z.
 
 Se você mexer no documento enquanto o painel está aberto, a substituição é bloqueada por segurança. Selecione de novo e reabra o painel. "Copiar" continua disponível: a sugestão vai para a área de transferência e o foco volta ao documento para você colar com Ctrl+V.
 

@@ -15,6 +15,8 @@ Nada é alterado sem o seu clique. A extensão não tem servidor: o texto vai do
   - *Revisar* (substituem o trecho): corrigir gramática, melhorar clareza, tornar mais conciso, revisão leve preservando a voz, mais formal, traduzir para inglês acadêmico, instrução livre.
   - *Analisar* (só leitura): resumo, argumento e evidências, coerência metodológica, parecer, auditoria de citações.
   - Refinamentos: "Mais curto" e "Mais formal".
+  - **Colar abaixo:** mantém o original e insere a sugestão numa nova linha logo abaixo dele.
+  - **Respostas rápidas** (ligado por padrão): desliga o “raciocínio” dos modelos ou usa o nível mínimo (DeepSeek, Ollama local/Cloud, OpenAI o*/gpt-5, Gemini, Groq, OpenRouter). No DeepSeek, que raciocina por padrão, a espera caiu de 20–30 s para poucos segundos.
   - **Meus comandos:** salve instruções próprias como botões do painel, com importação e exportação em JSON.
 - **Atalho** `Ctrl+Shift+Y` (configurável) e item **Revisar com IA** no menu do botão direito, fora do Docs.
 - **Espaço de leitura** (painel lateral): resumo e perguntas sobre a página atual, a transcrição visível do YouTube ou um PDF local.

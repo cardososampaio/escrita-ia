@@ -1,6 +1,6 @@
 import { diffWords } from 'diff';
 import { getRecipe, listMenuRecipes, type RecipeId, type RecipeInput } from '../recipes/catalog.js';
-import { extractRevisedText, matchEdgeWhitespace, stripRevisionTags } from '../recipes/output.js';
+import { composeInsertBelow, extractRevisedText, matchEdgeWhitespace, stripRevisionTags } from '../recipes/output.js';
 import { copyText } from './clipboard.js';
 import { fetchCustomPrompts, fetchProviderSummary, startGeneration } from './generation.js';
 import { placeNear, type UiRoot } from './root.js';
@@ -68,6 +68,11 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
   let unsubscribe: (() => void) | null = null;
   let cancelGeneration: (() => void) | null = null;
   let busy = false;
+  let startedAt = 0;
+  let waitTimer: ReturnType<typeof setInterval> | null = null;
+  let waitLabel = 'Aguardando o modelo…';
+  const seconds = (): string => ((performance.now() - startedAt) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const stopTimer = (): void => { if (waitTimer) clearInterval(waitTimer); waitTimer = null; };
   let closed = false;
   let chosenRecipe: RecipeId | null = null;
   let lastInput: RecipeInput | null = null;
@@ -144,7 +149,9 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
   const againButton = el(doc, 'button', { type: 'button', className: 'again', textContent: 'Gerar novamente' });
   const shorterButton = el(doc, 'button', { type: 'button', textContent: 'Mais curto' });
   const formalButton = el(doc, 'button', { type: 'button', textContent: 'Mais formal' });
-  const actions = el(doc, 'div', { className: 'actions' }, applyButton, copyButton, againButton, shorterButton, formalButton);
+  const belowButton = el(doc, 'button', { type: 'button', className: 'below', textContent: 'Colar abaixo' });
+  belowButton.title = 'Mantém o original e insere a sugestão em uma nova linha logo abaixo dele';
+  const actions = el(doc, 'div', { className: 'actions' }, applyButton, belowButton, copyButton, againButton, shorterButton, formalButton);
   const result = el(doc, 'div', { className: 'result' }, tabs, output, actions);
   result.hidden = true;
   const footer = el(doc, 'p', { className: 'hint', textContent: 'Nada é alterado sem clicar em “Substituir”. Ctrl+Z desfaz no editor.' });
@@ -201,6 +208,8 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     applyButton.hidden = !revision || !session?.canApply;
     applyButton.textContent = session?.applyLabel ?? 'Substituir';
     applyButton.disabled = !hasOutput || !valid || applying || busy;
+    belowButton.hidden = applyButton.hidden;
+    belowButton.disabled = applyButton.disabled;
     copyButton.disabled = !hasOutput;
     copyButton.textContent = revision ? 'Copiar' : 'Copiar análise';
     againButton.disabled = busy || !chosenRecipe;
@@ -258,15 +267,23 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     renderOutput();
     setStatus('Conectando ao provedor…');
     refreshControls();
+    stopTimer();
+    startedAt = performance.now();
+    waitLabel = 'Aguardando o modelo…';
+    waitTimer = setInterval(() => {
+      if (busy && !rawOutput) setStatus(`${waitLabel} ${seconds()} s`);
+    }, 500);
     cancelGeneration = startGeneration(recipeId, lastInput, {
-      onStatus: (text) => setStatus(text),
+      onStatus: (text) => { waitLabel = text; setStatus(`${text} ${seconds()} s`); },
       onToken: (token) => {
         rawOutput += token;
         finalText = outputMode === 'revision' ? stripRevisionTags(rawOutput) : rawOutput;
-        setStatus('Gerando…');
+        setStatus(`Gerando… ${seconds()} s`);
         scheduleRender();
       },
       onDone: (text) => {
+        stopTimer();
+        const took = seconds();
         busy = false;
         cancelGeneration = null;
         completed = true;
@@ -281,13 +298,14 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
         }
         renderOutput();
         if (!finalText.trim()) setStatus('O provedor retornou uma resposta vazia.', true);
-        else if (outputMode === 'analysis') setStatus('Análise pronta. O texto do documento não será alterado.');
-        else if (!structured) setStatus('O modelo não usou o formato esperado. Confira se não há comentários misturados ao texto antes de substituir.', true);
-        else setStatus(session?.canApply ? 'Revise a sugestão e as diferenças antes de substituir.' : 'Revise e copie a sugestão.');
+        else if (outputMode === 'analysis') setStatus(`Análise pronta em ${took} s. O texto do documento não será alterado.`);
+        else if (!structured) setStatus(`Pronto em ${took} s, mas o modelo não usou o formato esperado. Confira se não há comentários misturados ao texto antes de substituir.`, true);
+        else setStatus(session?.canApply ? `Pronto em ${took} s. Revise a sugestão e as diferenças antes de substituir.` : `Pronto em ${took} s. Revise e copie a sugestão.`);
         refreshControls();
         if (session?.canApply && outputMode === 'revision' && !session.keepEditorFocus) applyButton.focus({ preventScroll: true });
       },
       onError: (message) => {
+        stopTimer();
         busy = false;
         cancelGeneration = null;
         completed = false;
@@ -345,6 +363,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     if (busy) {
       cancelGeneration?.();
       cancelGeneration = null;
+      stopTimer();
       busy = false;
       setStatus('Geração interrompida.');
       refreshControls();
@@ -365,14 +384,15 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     setStatus(hint ?? 'Copiado.');
   });
 
-  const apply = async (): Promise<void> => {
+  const apply = async (mode: 'replace' | 'below' = 'replace'): Promise<void> => {
     if (!session || applyButton.disabled || applyButton.hidden) return;
     applying = true;
     refreshControls();
     setStatus('Aplicando…');
     let feedback: ApplyFeedback;
     try {
-      feedback = await session.apply(finalText);
+      feedback = await session.apply(mode === 'below' ? composeInsertBelow(session.text, finalText) : finalText);
+      if (feedback.ok && mode === 'below') feedback = { ok: true, message: 'Sugestão colada abaixo do original. Ctrl+Z desfaz.' };
     } catch (error) {
       feedback = { ok: false, message: error instanceof Error ? error.message : 'Falha ao aplicar a sugestão.' };
     }
@@ -386,6 +406,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     refreshControls();
   };
   applyButton.addEventListener('click', () => { void apply(); });
+  belowButton.addEventListener('click', () => { void apply('below'); });
 
   panel.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -421,6 +442,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
       if (closed) return;
       closed = true;
       cancelGeneration?.();
+      stopTimer();
       unsubscribe?.();
       view.cancelAnimationFrame(diffFrame);
       panel.remove();

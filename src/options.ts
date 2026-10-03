@@ -17,7 +17,10 @@ const presetField = $<HTMLSelectElement>('#preset');
 const baseUrl = $<HTMLInputElement>('#base-url');
 const baseUrlHint = $<HTMLParagraphElement>('#base-url-hint');
 const model = $<HTMLInputElement>('#model');
-const modelList = $<HTMLDataListElement>('#model-list');
+const modelSelect = $<HTMLSelectElement>('#model-select');
+const modelHint = $<HTMLParagraphElement>('#model-hint');
+const fastMode = $<HTMLInputElement>('#fast-mode');
+const OTHER_MODEL = '__outro__';
 const networkFields = $<HTMLDivElement>('#network-fields');
 const keyFields = $<HTMLDivElement>('#key-fields');
 const apiKey = $<HTMLInputElement>('#api-key');
@@ -91,7 +94,7 @@ function applyPreset(preset: ProviderPreset, keepValues: boolean): void {
   if (keepValues) return;
   baseUrl.value = preset.baseUrl;
   if (!model.value.trim() || model.value === previous.modelHint || previous.id !== preset.id) model.value = preset.modelHint;
-  modelList.replaceChildren();
+  fillModels([]);
 }
 
 function formConfig(): ProviderConfig {
@@ -111,7 +114,42 @@ async function keyForRequests(config: ProviderConfig): Promise<string | undefine
   return undefined;
 }
 
-async function probe(listOnly: boolean): Promise<void> {
+/** Mostra os modelos numa lista de seleção; "Outro ID…" volta ao campo de texto. */
+function fillModels(models: string[]): void {
+  if (!models.length) {
+    modelSelect.hidden = true;
+    model.hidden = false;
+    modelSelect.replaceChildren();
+    return;
+  }
+  const current = model.value.trim();
+  const sorted = [...new Set(models)].sort((a, b) => a.localeCompare(b));
+  modelSelect.replaceChildren(...sorted.map((id) => new Option(id, id)), new Option('Outro ID (digitar)…', OTHER_MODEL));
+  if (current && sorted.includes(current)) {
+    modelSelect.value = current;
+  } else if (current) {
+    modelSelect.value = OTHER_MODEL;
+  } else {
+    modelSelect.value = sorted[0]!;
+    model.value = sorted[0]!;
+  }
+  modelSelect.hidden = false;
+  model.hidden = modelSelect.value !== OTHER_MODEL;
+  modelHint.textContent = `${sorted.length} modelo(s) disponível(is) neste provedor.`;
+}
+
+modelSelect.addEventListener('change', () => {
+  if (modelSelect.value === OTHER_MODEL) {
+    model.hidden = false;
+    model.value = '';
+    model.focus();
+  } else {
+    model.value = modelSelect.value;
+    model.hidden = true;
+  }
+});
+
+async function probe(listOnly: boolean, silent = false): Promise<void> {
   const button = listOnly ? listModelsButton : testButton;
   button.disabled = true;
   setStatus('Consultando o provedor (nenhum texto seu é enviado)…');
@@ -121,9 +159,10 @@ async function probe(listOnly: boolean): Promise<void> {
       config = { type: 'fake', baseUrl: '', model: 'demo' };
     } else {
       const parsed = parseProviderBaseUrl(baseUrl.value.trim());
-      const granted = await chrome.permissions.request({ origins: [`${parsed.origin}/*`] });
+      const pattern = { origins: [`${parsed.origin}/*`] };
+      const granted = silent ? await chrome.permissions.contains(pattern) : await chrome.permissions.request(pattern);
       if (!granted) {
-        setStatus('Permissão de acesso ao provedor não concedida; nada foi enviado.', 'error');
+        if (!silent) setStatus('Permissão de acesso ao provedor não concedida; nada foi enviado.', 'error');
         return;
       }
       await syncLocalOriginRule(parsed.origin);
@@ -133,7 +172,7 @@ async function probe(listOnly: boolean): Promise<void> {
       if (kind === 'ollama') {
         const key = currentPreset.needsKey ? await keyForRequests({ type: 'ollama', baseUrl: base, model: modelId }) : undefined;
         if (currentPreset.needsKey && !key) {
-          setStatus('Informe a chave de API do Ollama Cloud antes de consultar.', 'error');
+          if (!silent) setStatus('Informe a chave de API do Ollama Cloud antes de consultar.', 'error');
           return;
         }
         config = { type: 'ollama', baseUrl: base, model: modelId, apiKey: key };
@@ -141,27 +180,25 @@ async function probe(listOnly: boolean): Promise<void> {
         const keyed = { type: kind as 'openai-compatible' | 'anthropic', baseUrl: base, model: modelId };
         const key = await keyForRequests(keyed);
         if (currentPreset.needsKey && !key) {
-          setStatus('Informe a chave de API antes de consultar este provedor.', 'error');
+          if (!silent) setStatus('Informe a chave de API antes de consultar este provedor.', 'error');
           return;
         }
         config = { ...keyed, apiKey: key };
       }
     }
     const result = await probeProvider(config);
-    if (result.models?.length) {
-      modelList.replaceChildren(...result.models.slice(0, 500).map((id) => new Option(id, id)));
-      if (listOnly && !model.value.trim()) model.value = result.models[0]!;
-    }
+    if (result.models?.length) fillModels(result.models.slice(0, 1000));
+    if (silent) return;
     if (listOnly) {
       setStatus(result.models?.length
-        ? `${result.models.length} modelo(s) disponível(is). Clique no campo “Modelo” para escolher.`
+        ? `${result.models.length} modelo(s) disponível(is). Escolha na lista “Modelo” e clique em Salvar.`
         : result.message, result.models?.length ? 'ok' : 'info');
-      if (result.models?.length) model.focus();
+      if (result.models?.length) modelSelect.focus();
     } else {
       setStatus(result.message, result.modelListed === false ? 'error' : 'ok');
     }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : 'Falha ao consultar o provedor.', 'error');
+    if (!silent) setStatus(error instanceof Error ? error.message : 'Falha ao consultar o provedor.', 'error');
   } finally {
     button.disabled = false;
   }
@@ -172,7 +209,7 @@ async function save(event: SubmitEvent): Promise<void> {
   let config: ProviderSettingsConfig;
   try {
     const parsed = formConfig();
-    config = { type: parsed.type, baseUrl: parsed.baseUrl, model: parsed.model, presetId: currentPreset.id, rememberKey: rememberKey.checked };
+    config = { type: parsed.type, baseUrl: parsed.baseUrl, model: parsed.model, presetId: currentPreset.id, rememberKey: rememberKey.checked, fastMode: fastMode.checked };
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), 'error');
     return;
@@ -262,6 +299,7 @@ async function init(): Promise<void> {
     baseUrl.value = savedConfig.baseUrl;
     model.value = savedConfig.model;
     rememberKey.checked = (await readStoredKey()).remembered || Boolean(savedConfig.rememberKey);
+    fastMode.checked = savedConfig.fastMode !== false;
   } else {
     presetField.value = 'openai';
     applyPreset(getPreset('openai')!, false);
@@ -274,6 +312,8 @@ async function init(): Promise<void> {
     $<HTMLElement>('#shortcut').textContent = shortcut || 'não definido';
   } catch { /* commands indisponível */ }
   await refreshDocsStatus();
+  // Se o provedor salvo já está autorizado, carrega a lista de modelos sem pedir nada.
+  if (savedConfig && savedConfig.type !== 'fake') void probe(true, true);
 }
 
 presetField.addEventListener('change', () => {

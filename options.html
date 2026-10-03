@@ -31,13 +31,15 @@
           <button id="clear-key" class="quiet" type="button">Remover chave salva</button>
         </div>
 
-        <label for="model">Modelo</label>
+        <label for="model-select">Modelo</label>
         <div class="row">
-          <input id="model" type="text" list="model-list" required placeholder="ID exato do modelo" autocomplete="off">
+          <select id="model-select" hidden></select>
+          <input id="model" type="text" required placeholder="ID exato do modelo" autocomplete="off">
           <button class="quiet inline" id="list-models" type="button">Listar modelos</button>
         </div>
-        <datalist id="model-list"></datalist>
-        <p class="hint">“Listar modelos” consulta o provedor sem enviar nenhum texto seu.</p>
+        <p class="hint" id="model-hint">“Listar modelos” consulta o provedor sem enviar nenhum texto seu.</p>
+        <label class="check"><input id="fast-mode" type="checkbox" checked> Respostas rápidas (recomendado)</label>
+        <p class="hint">Desliga o “raciocínio” do modelo ou usa o nível mínimo quando o provedor permite (DeepSeek, Ollama, OpenAI o*/gpt-5, Gemini, Groq, OpenRouter). Revisões de texto não precisam dele e ficam muito mais rápidas.</p>
       </div>
 
       <div class="buttons">

@@ -92,6 +92,18 @@ try {
   await page.getByRole('button', { name: 'Revisar com IA' }).click();
   await dialog.getByRole('button', { name: 'Corrigir gramática' }).click();
   await page.waitForFunction(() => !document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.disabled);
+  assert.match(await shadowStatus(), /Pronto em \d+,\d s/, 'O painel não informou o tempo da resposta.');
+  await dialog.getByRole('button', { name: 'Colar abaixo' }).click();
+  const below = await page.locator('#draft').inputValue();
+  assert.equal(below, 'A [original\n[DEMONSTRAÇÃO — SEM IA]\noriginal\n] Z', `Colar abaixo inesperado: ${JSON.stringify(below)}`);
+  await page.locator('#draft').press('Control+z');
+  assert.equal(await page.locator('#draft').inputValue(), 'A [original] Z', 'Ctrl+Z não desfez o Colar abaixo.');
+  pass('textarea-paste-below-undo');
+
+  await selectDraft();
+  await page.getByRole('button', { name: 'Revisar com IA' }).click();
+  await dialog.getByRole('button', { name: 'Corrigir gramática' }).click();
+  await page.waitForFunction(() => !document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.disabled);
   await page.locator('#draft').evaluate((field) => { field.value = 'A [alterado] Z'; });
   await dialog.getByRole('button', { name: 'Substituir', exact: true }).click();
   assert.equal(await page.locator('#draft').inputValue(), 'A [alterado] Z', 'Uma seleção obsoleta alterou o editor.');
@@ -197,7 +209,9 @@ try {
     await options2.locator('#preset').selectOption('ollama');
     await options2.locator('#list-models').click();
     await options2.locator('#status').filter({ hasText: /modelo\(s\) disponível/ }).waitFor({ timeout: 20_000 });
-    await options2.locator('#model').fill(model);
+    const listed = await options2.locator('#model-select option').allTextContents();
+    assert(listed.length > 2 && listed.includes(model), `A lista de modelos não trouxe todos os modelos: ${JSON.stringify(listed)}`);
+    await options2.locator('#model-select').selectOption(model);
     await options2.getByRole('button', { name: 'Salvar' }).click();
     await options2.locator('#status').filter({ hasText: 'Salvo' }).waitFor({ timeout: 10_000 });
     await options2.close();

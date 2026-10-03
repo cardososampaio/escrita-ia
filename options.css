@@ -10,7 +10,7 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 input, select, button { font: inherit; color: inherit; }
 input[type=text], input[type=url], input[type=password], select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
 .row { display: flex; gap: 8px; }
-.row input { flex: 1; }
+.row input, .row select { flex: 1; min-width: 0; }
 .primary, .quiet { padding: 9px 14px; border: 1px solid var(--accent); border-radius: 8px; cursor: pointer; }
 .primary { background: var(--accent); color: #fff; }
 .quiet { background: transparent; color: var(--accent); margin-top: 8px; }

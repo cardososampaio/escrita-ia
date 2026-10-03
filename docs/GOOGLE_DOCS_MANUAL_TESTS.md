@@ -22,6 +22,7 @@ Use sempre um **documento descartável**. Os testes automatizados (`npm test`, `
 | 9 | Esc com o painel aberto | O painel fecha | |
 | 10 | Clicar em **Escrita IA** sem seleção | Abre o modo de colagem manual; ao selecionar texto no documento, o painel se preenche sozinho | |
 | 11 | Copiar a sugestão | Mensagem pede Ctrl+V; o foco volta ao documento | |
+| 12 | **Colar abaixo** | Original mantido; sugestão em nova linha logo abaixo; o resto do parágrafo segue em outra linha; Ctrl+Z desfaz | |
 
 ## B. Canário sem instalar a extensão (para quem mantém o código)
 
