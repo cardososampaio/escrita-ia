@@ -6,6 +6,7 @@ import { copyText } from './clipboard.js';
 import { fetchCustomPrompts, fetchProviderSummary, startGeneration } from './generation.js';
 import { icon, type IconName } from './icons.js';
 import { logoElement } from './logo.js';
+import { findIntroducedWords, introducedRanges } from '../recipes/style-words.js';
 import { placeNear, type UiRoot } from './root.js';
 
 export interface ApplyFeedback {
@@ -222,7 +223,11 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
   const adjustButton = el(doc, 'button', { type: 'button', className: 'icon-btn tint', title: 'Aplicar ajuste' }, icon(doc, 'arrowUp', 18));
   adjustButton.setAttribute('aria-label', 'Enviar ajuste');
   const adjust = el(doc, 'div', { className: 'adjust' }, adjustInput, adjustButton);
-  const result = el(doc, 'div', { className: 'scroll result' }, resultHead, viewbar, output, status, actions, resultWarning, adjust);
+  const styleWarningText = el(doc, 'span');
+  const styleWarning = el(doc, 'p', { className: 'caution-line style-warning' }, icon(doc, 'alert', 16), styleWarningText);
+  styleWarning.hidden = true;
+  let introduced: string[] = [];
+  const result = el(doc, 'div', { className: 'scroll result' }, resultHead, viewbar, output, styleWarning, status, actions, resultWarning, adjust);
   result.hidden = true;
 
   // Rodapé
@@ -305,17 +310,37 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     }
     if (activeTab === 'diff' && outputMode === 'revision' && session && completed) {
       for (const part of diffWords(session.text, finalText)) {
-        if (part.added) output.append(el(doc, 'ins', { textContent: part.value }));
+        if (part.added) { const ins = el(doc, 'ins'); appendHighlighted(ins, part.value); output.append(ins); }
         else if (part.removed) output.append(el(doc, 'del', { textContent: part.value }));
         else output.append(part.value);
       }
     } else {
-      output.textContent = finalText;
+      appendHighlighted(output, finalText);
     }
   };
   const scheduleRender = (): void => {
     if (diffFrame) return;
     diffFrame = view.requestAnimationFrame(() => { diffFrame = 0; renderOutput(); });
+  };
+
+  /** Escreve o texto destacando as palavras a evitar que o modelo introduziu. */
+  const appendHighlighted = (target: HTMLElement, text: string): void => {
+    if (!completed || !introduced.length || outputMode !== 'revision') {
+      target.append(text);
+      return;
+    }
+    let cursor = 0;
+    for (const [start, end] of introducedRanges(text, introduced)) {
+      target.append(text.slice(cursor, start), el(doc, 'mark', { className: 'avoid', textContent: text.slice(start, end), title: 'Palavra a evitar' }));
+      cursor = end;
+    }
+    target.append(text.slice(cursor));
+  };
+
+  const updateStyleWarning = (): void => {
+    introduced = completed && outputMode === 'revision' && session && finalText ? findIntroducedWords(session.text, finalText) : [];
+    styleWarning.hidden = introduced.length === 0;
+    styleWarningText.replaceChildren(el(doc, 'b', { textContent: 'Palavras a evitar: ' }), introduced.join(', '), '. Use “Peça um ajuste” para trocá-las ou edite depois de substituir.');
   };
 
   const updateMeta = (): void => {
@@ -425,6 +450,8 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     finalText = '';
     completed = false;
     busy = true;
+    introduced = [];
+    styleWarning.hidden = true;
     eyebrow.textContent = recipeId.startsWith('custom') ? 'Instrução' : outputMode === 'revision' ? 'Revisar' : 'Analisar';
     resultTitle.textContent = title;
     updateMeta();
@@ -461,6 +488,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
         const extracted = extractTagged(text || rawOutput, tag);
         finalText = outputMode === 'revision' && session ? matchEdgeWhitespace(session.text, extracted.text) : extracted.text;
         updateMeta();
+        updateStyleWarning();
         renderOutput();
         if (!finalText.trim()) setStatus(status, 'O provedor retornou uma resposta vazia.', true);
         else if (outputMode === 'analysis') setStatus(status, `Pronto em ${took} s.`);

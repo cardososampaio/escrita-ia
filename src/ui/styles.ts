@@ -165,6 +165,7 @@ kbd { font: 11px/1 var(--ei-font-mono); color: var(--ei-ink-2); padding: 4px 6px
 .output.analysis { line-height: 1.6; }
 .output del, .legend del { background: var(--ei-del-bg); color: var(--ei-del-ink); text-decoration: line-through; text-decoration-thickness: 1px; border-radius: 3px; padding: 0 1px; }
 .output ins, .legend ins { background: var(--ei-ins-bg); color: var(--ei-ins-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 3px; padding: 0 1px; }
+mark.avoid { background: var(--ei-caution-bg); color: var(--ei-caution-ink); border-bottom: 2px solid var(--ei-caution-line); border-radius: 3px; padding: 0 1px; }
 .placeholder { color: var(--ei-ink-3); font-family: var(--ei-font-ui); font-size: 14px; }
 .dots::after { content: '…'; animation: ei-dots 1.2s steps(3) infinite; display: inline-block; width: 1.2em; overflow: hidden; vertical-align: bottom; }
 @keyframes ei-dots { from { width: 0; } to { width: 1.2em; } }

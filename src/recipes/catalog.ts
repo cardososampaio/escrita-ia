@@ -1,3 +1,4 @@
+import { STYLE_RULE } from './style-words.js';
 export type RecipeId =
   | 'proofread-pt'
   | 'clarity-pt'
@@ -41,6 +42,9 @@ export interface RecipeDefinition {
 }
 
 const SAME_LANGUAGE = 'Escreva no mesmo idioma do trecho original.';
+
+/** Revisões que escolhem vocabulário recebem o critério de estilo (gramática e tradução não). */
+const STYLE_RECIPES = new Set<RecipeId>(['clarity-pt', 'concise', 'preserve-voice', 'formal', 'custom']);
 
 const RECIPES: Record<RecipeId, RecipeDefinition> = {
   'proofread-pt': {
@@ -168,6 +172,7 @@ export function buildMessages(id: RecipeId, input: RecipeInput): ChatMessage[] {
   const system = [
     recipe.instruction,
     refining ? 'Parta da versão anterior (já revisada a partir do trecho original) e aplique a tarefa a ela.' : '',
+    STYLE_RECIPES.has(id) ? STYLE_RULE : '',
     revision ? REVISION_OUTPUT_RULE : ANALYSIS_OUTPUT_RULE,
     SYSTEM_GUARDRAILS
   ].filter(Boolean).join('\n\n');
