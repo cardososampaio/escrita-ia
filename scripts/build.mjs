@@ -28,6 +28,20 @@ await build({
 });
 
 await cp(resolve(root, 'icons'), resolve(dist, 'icons'), { recursive: true });
+const fontFiles = [
+  ['@fontsource/instrument-sans', ['instrument-sans-latin-400-normal.woff2', 'instrument-sans-latin-500-normal.woff2', 'instrument-sans-latin-600-normal.woff2']],
+  ['@fontsource/newsreader', ['newsreader-latin-400-normal.woff2', 'newsreader-latin-500-normal.woff2']],
+  ['@fontsource/ibm-plex-mono', ['ibm-plex-mono-latin-400-normal.woff2']]
+];
+await mkdir(resolve(dist, 'fonts'), { recursive: true });
+for (const [pkg, files] of fontFiles) {
+  for (const file of files) await cp(resolve(root, 'node_modules', pkg, 'files', file), resolve(dist, 'fonts', file));
+  await cp(resolve(root, 'node_modules', pkg, 'LICENSE'), resolve(dist, 'third-party', pkg, 'LICENSE')).catch(async () => {
+    await mkdir(resolve(dist, 'third-party', pkg), { recursive: true });
+    await cp(resolve(root, 'node_modules', pkg, 'LICENSE'), resolve(dist, 'third-party', pkg, 'LICENSE'));
+  });
+}
+await cp(resolve(root, 'fonts.css'), resolve(dist, 'fonts.css'));
 for (const file of ['manifest.json', 'popup.html', 'popup.css', 'panel.html', 'panel.css', 'options.html', 'options.css', 'LICENSE', 'README.md', 'THIRD_PARTY_REVIEW.md', 'THIRD_PARTY_NOTICES.md']) {
   await cp(resolve(root, file), resolve(dist, file));
 }

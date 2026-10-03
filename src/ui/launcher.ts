@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { placeNear, type UiRoot } from './root.js';
 
 export interface Launcher {
@@ -13,10 +14,7 @@ export function createLauncher(ui: UiRoot, onActivate: () => void): Launcher {
   element.type = 'button';
   element.className = 'launcher';
   element.hidden = true;
-  const spark = doc.createElement('span');
-  spark.className = 'spark';
-  spark.setAttribute('aria-hidden', 'true');
-  spark.textContent = '✦';
+  const spark = icon(doc, 'penNib', 16);
   const label = doc.createElement('span');
   label.className = 'label';
   element.append(spark, label);

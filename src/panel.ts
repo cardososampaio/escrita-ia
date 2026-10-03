@@ -1,6 +1,6 @@
 import { configurePdfWorker, extractPdfFile } from './extractors/pdf.js';
 import { listMenuRecipes, type RecipeId } from './recipes/catalog.js';
-import { extractRevisedText } from './recipes/output.js';
+import { extractTagged } from './recipes/output.js';
 
 const status = document.querySelector<HTMLParagraphElement>('#status')!;
 const titleField = document.querySelector<HTMLInputElement>('#source-title')!;
@@ -105,7 +105,7 @@ function startGeneration(): void {
       if (message.type === 'done') {
         completed = true;
         const raw = message.text ?? resultField.value;
-        resultField.value = raw.includes('<revisao>') ? extractRevisedText(raw).text : raw;
+        resultField.value = raw.includes('<revisao>') ? extractTagged(raw, 'revisao').text : extractTagged(raw, 'resposta').text;
         status.textContent = 'Resposta pronta. Revise; a fonte não foi alterada.';
         copyButton.disabled = !resultField.value;
         generateButton.disabled = false;

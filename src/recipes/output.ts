@@ -1,6 +1,8 @@
+export type OutputTag = 'revisao' | 'resposta';
+
 /**
  * Remove o "raciocínio" que alguns modelos vazam no texto (<think>…</think>, inclusive quando só
- * o fechamento aparece) para que ele nunca chegue ao documento.
+ * o fechamento aparece) para que ele nunca chegue ao painel nem ao documento.
  */
 export function stripThinking(raw: string): string {
   const withoutBlocks = raw.replace(/<think>[\s\S]*?<\/think>/gi, '');
@@ -9,30 +11,43 @@ export function stripThinking(raw: string): string {
 }
 
 /**
- * Extrai o texto revisado das marcas <revisao>…</revisao> (a última revisão completa). Sem marcas,
- * devolve o texto inteiro com `structured: false` para que a UI avise o usuário em vez de adivinhar.
+ * Extrai a resposta das marcas <tag>…</tag> (o último bloco completo). Sem marcas, devolve o texto
+ * sem raciocínio, com `structured: false`, para que a UI avise em vez de adivinhar.
  */
-export function extractRevisedText(raw: string): { text: string; structured: boolean } {
+export function extractTagged(raw: string, tag: OutputTag): { text: string; structured: boolean } {
   const clean = stripThinking(raw);
   const lower = clean.toLowerCase();
-  const end = lower.lastIndexOf('</revisao>');
-  const start = end >= 0 ? lower.lastIndexOf('<revisao>', end) : -1;
-  if (start >= 0) return { text: stripCodeFence(clean.slice(start + '<revisao>'.length, end).trim()), structured: true };
-  return { text: stripCodeFence(clean.replace(/<\/?revisao>/gi, '').trim()), structured: false };
+  const end = lower.lastIndexOf(`</${tag}>`);
+  const start = end >= 0 ? lower.lastIndexOf(`<${tag}>`, end) : -1;
+  if (start >= 0) return { text: stripCodeFence(clean.slice(start + tag.length + 2, end).trim()), structured: true };
+  return { text: stripCodeFence(clean.replace(new RegExp(`</?${tag}>`, 'gi'), '').trim()), structured: false };
 }
 
-/** Versão para exibição durante o streaming: oculta raciocínio, marcas completas e uma marca parcial no fim. */
-export function stripRevisionTags(raw: string): string {
-  const thinkingOpen = /<think>(?![\s\S]*<\/think>)/i.test(raw);
-  if (thinkingOpen) return '';
+export function extractRevisedText(raw: string): { text: string; structured: boolean } {
+  return extractTagged(raw, 'revisao');
+}
+
+/**
+ * Texto exibível durante o streaming: **só** o que já está dentro da marca de resposta. Tudo o que vem
+ * antes (raciocínio, preâmbulos) fica invisível; uma marca parcial no fim também é ocultada.
+ */
+export function visibleWhileStreaming(raw: string, tag: OutputTag): string {
   const clean = stripThinking(raw);
-  const opening = clean.toLowerCase().lastIndexOf('<revisao>');
-  const visible = opening >= 0 ? clean.slice(opening + '<revisao>'.length) : clean;
-  return visible
-    .replace(/<\/revisao>[\s\S]*$/i, '')
-    .replace(/<\/?revisao>/gi, '')
-    .replace(/<\/?(?:r(?:e(?:v(?:i(?:s(?:a(?:o)?)?)?)?)?)?)?$/i, '')
+  if (/<think>/i.test(clean)) return '';
+  const lower = clean.toLowerCase();
+  const opening = lower.lastIndexOf(`<${tag}>`);
+  if (opening < 0) return '';
+  const partialClose = new RegExp(`<(?:/(?:${[...tag].map((_, index) => tag.slice(0, index + 1)).join('|')})?)?$`, 'i');
+  return clean
+    .slice(opening + tag.length + 2)
+    .replace(new RegExp(`</${tag}>[\\s\\S]*$`, 'i'), '')
+    .replace(partialClose, '')
     .replace(/^\s+/, '');
+}
+
+/** Compatibilidade: exibição em streaming de revisões. */
+export function stripRevisionTags(raw: string): string {
+  return visibleWhileStreaming(raw, 'revisao');
 }
 
 /** Reaplica os espaços/quebras das bordas da seleção original, para não colar palavras vizinhas. */
@@ -56,4 +71,9 @@ export function composeInsertBelow(original: string, revised: string): string {
   const body = revised.trim();
   if (/\n\s*$/.test(original)) return `${original.replace(/[ \t]+$/, '')}${body}\n`;
   return `${original.replace(/\s+$/, '')}\n${body}\n`;
+}
+
+/** Contagem de palavras para os metadados do painel. */
+export function countWords(text: string): number {
+  return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
 }

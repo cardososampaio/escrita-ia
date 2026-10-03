@@ -60,7 +60,7 @@ try {
   await onboarding.waitForLoadState();
   pass('onboarding-opens-options');
   const page = await context.newPage();
-  const shadowStatus = () => page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.status')?.textContent ?? '');
+  const shadowStatus = () => page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.result .status')?.textContent ?? '');
 
   // ---------- Editor comum ----------
   await page.goto('http://127.0.0.1:43119/editor.html');
@@ -81,7 +81,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.disabled);
   const outputText = await page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent ?? '');
   assert(!outputText.includes('<revisao>'), `As marcas de saída vazaram para a interface: ${outputText}`);
-  await dialog.getByRole('button', { name: 'Substituir', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Substituir no documento' }).click();
   const applied = await page.locator('#draft').inputValue();
   assert.equal(applied, 'A [[DEMONSTRAÇÃO — SEM IA]\noriginal] Z', `Substituição inesperada: ${JSON.stringify(applied)}`);
   await page.locator('#draft').press('Control+z');
@@ -105,7 +105,7 @@ try {
   await dialog.getByRole('button', { name: 'Corrigir gramática' }).click();
   await page.waitForFunction(() => !document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.disabled);
   await page.locator('#draft').evaluate((field) => { field.value = 'A [alterado] Z'; });
-  await dialog.getByRole('button', { name: 'Substituir', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Substituir no documento' }).click();
   assert.equal(await page.locator('#draft').inputValue(), 'A [alterado] Z', 'Uma seleção obsoleta alterou o editor.');
   assert.match(await shadowStatus(), /seleção mudou|ambiguidade/i);
   await page.keyboard.press('Escape');
@@ -138,7 +138,7 @@ try {
   await page.screenshot({ path: resolve(root, 'test-results/docs-panel.png') });
   await dialog.getByRole('tab', { name: 'Diferenças' }).click();
   await page.screenshot({ path: resolve(root, 'test-results/docs-panel-diff.png') });
-  await dialog.getByRole('button', { name: 'Substituir no Docs' }).click();
+  await dialog.getByRole('button', { name: 'Substituir no documento' }).click();
   await page.getByText('Aplicado no Google Docs').waitFor({ timeout: 5_000 });
   const docsText = await page.evaluate(() => window.__fakeDocs.text());
   assert(docsText.startsWith('A [DEMONSTRAÇÃO — SEM IA]\ncomparação com a cúpula'), `Texto do Docs inesperado: ${JSON.stringify(docsText)}`);
@@ -158,7 +158,7 @@ try {
   assert.match(warningText, /seleção mudou/i);
   assert(await page.evaluate(() => window.__fakeDocs.text().startsWith('A comparação com')), 'O documento mudou após a invalidação.');
   await dialog.getByRole('button', { name: 'Copiar' }).click();
-  await page.waitForFunction(() => /Ctrl\+V|bloqueou a cópia/.test(document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.status')?.textContent ?? ''));
+  await page.waitForFunction(() => /Ctrl\+V|bloqueou a cópia/.test(document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.result .status')?.textContent ?? ''));
   const copyStatus = await shadowStatus();
   assert.match(copyStatus, /Ctrl\+V/, `Cópia recusada no teste: ${copyStatus}`);
   pass('docs-invalidated-after-keystroke-copy-fallback');
@@ -195,6 +195,7 @@ try {
   await page.waitForFunction(() => !!document.querySelector('#academic-writing-assistant-root'));
   await page.locator('#draft').evaluate((field) => { field.focus(); field.setSelectionRange(3, 11); field.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
   await page.getByRole('button', { name: 'Revisar com IA' }).click();
+  await dialog.getByRole('tab', { name: /Analisar/ }).click();
   await dialog.getByRole('button', { name: 'Resumo em uma frase' }).click();
   await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO — SEM IA]'));
   assert.equal(await page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.hidden), true, 'Comando de análise não pode oferecer Substituir.');
@@ -230,16 +231,17 @@ try {
     await dialog.getByRole('button', { name: 'Corrigir gramática' }).click();
     await page.waitForFunction(() => {
       const root = document.querySelector('#academic-writing-assistant-root')?.shadowRoot;
-      const status = root?.querySelector('.status');
+      const status = root?.querySelector('.result .status');
       return (root && !root.querySelector('.apply')?.disabled) || status?.classList.contains('error');
     }, undefined, { timeout: 120_000 });
     const outcome = await page.evaluate(() => {
       const root = document.querySelector('#academic-writing-assistant-root')?.shadowRoot;
-      return { status: root?.querySelector('.status')?.textContent ?? '', output: root?.querySelector('.output')?.textContent ?? '' };
+      return { status: root?.querySelector('.result .status')?.textContent ?? '', output: root?.querySelector('.output')?.textContent ?? '' };
     });
     assert(!/HTTP 403|recusou/.test(outcome.status), `Ollama recusou a origem da extensão: ${outcome.status}`);
     assert(outcome.output.trim() && !outcome.output.includes('DEMONSTRAÇÃO'), `Sem resposta real do modelo: ${JSON.stringify(outcome)}`);
-    await dialog.getByRole('button', { name: 'Substituir', exact: true }).click();
+    assert(!/<\/?(think|revisao|resposta)>/i.test(outcome.output), `Raciocínio ou marcas vazaram para o painel: ${outcome.output}`);
+    await dialog.getByRole('button', { name: 'Substituir no documento' }).click();
     const final = await page.locator('#draft').inputValue();
     assert(final.startsWith('Introdução: '), `Prefixo fora da seleção mudou: ${final}`);
     await page.locator('#draft').press('Control+z');

@@ -1,3 +1,5 @@
+import { installFonts } from './fonts.js';
+import { icon } from './icons.js';
 import { UI_STYLES } from './styles.js';
 
 export const UI_HOST_ID = 'academic-writing-assistant-root';
@@ -18,7 +20,8 @@ export function createUiRoot(doc: Document = document): UiRoot {
   const style = doc.createElement('style');
   style.textContent = UI_STYLES;
   const layer = doc.createElement('div');
-  layer.className = 'ui';
+  layer.className = 'ui ei-root';
+  installFonts(doc);
   root.append(style, layer);
   doc.documentElement.append(host);
 
@@ -32,7 +35,9 @@ export function createUiRoot(doc: Document = document): UiRoot {
       const toast = doc.createElement('div');
       toast.className = 'toast';
       toast.setAttribute('role', 'status');
-      toast.textContent = message;
+      const text = doc.createElement('span');
+      text.textContent = message;
+      toast.append(icon(doc, 'check', 16), text);
       layer.append(toast);
       doc.defaultView?.setTimeout(() => toast.remove(), durationMs);
     }
