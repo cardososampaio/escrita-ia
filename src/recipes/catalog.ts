@@ -81,7 +81,7 @@ const RECIPES: Record<RecipeId, RecipeDefinition> = {
     id: 'translate-en', outputMode: 'revision', group: 'revisar',
     label: 'Traduzir para inglês acadêmico',
     description: 'Traduz preservando conceitos, nomes e citações.',
-    instruction: 'Traduza para inglês acadêmico claro e idiomático (não literal quando a construção idiomática exigir reorganização). Preserve exatamente o sentido, o grau de certeza, nomes, termos técnicos, números, citações autor-data, trechos entre aspas e referências. Não acrescente explicações.'
+    instruction: 'Traduza para inglês acadêmico americano (American English: ortografia, pontuação e convenções dos EUA). Não faça tradução literal: reescreva cada frase como um acadêmico nativo a escreveria, reorganizando a ordem, a sintaxe e as expressões sempre que a construção do português soar estrangeira em inglês. Prefira a voz ativa e sujeitos claros (por exemplo, "we argue", "the study shows"), usando a voz passiva só quando o agente for desconhecido ou irrelevante. Preserve exatamente o sentido, o grau de certeza, nomes, termos técnicos, números, citações autor-data, trechos entre aspas e referências. Não acrescente explicações.'
   },
   custom: {
     id: 'custom', outputMode: 'revision', group: 'revisar', hidden: true,
