@@ -52,7 +52,7 @@ svg { flex: none; }
 .launcher.idle { background: var(--ei-surface); color: var(--ei-accent-ink); box-shadow: var(--ei-shadow-raised), 0 8px 22px -12px rgba(50,36,16,.35); }
 
 /* Painel */
-.panel { position: fixed; pointer-events: auto; width: min(468px, calc(100vw - 24px)); max-height: min(88vh, 820px);
+.panel { position: fixed; pointer-events: auto; width: min(468px, calc(100vw - 24px)); max-height: calc(100vh - 24px); transition: width var(--ei-base) var(--ei-ease);
   display: flex; flex-direction: column; overflow: hidden; background: var(--ei-paper); border: 1px solid var(--ei-line);
   border-radius: var(--ei-r-panel); box-shadow: var(--ei-shadow-panel); animation: ei-in var(--ei-slow) var(--ei-ease); }
 @keyframes ei-in { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
@@ -161,7 +161,11 @@ kbd { font: 11px/1 var(--ei-font-mono); color: var(--ei-ink-2); padding: 4px 6px
 .viewbar .segmented { grid-auto-columns: auto; }
 .viewbar .seg { padding: 0 16px; height: 34px; font-size: 14px; }
 .legend { margin-left: auto; display: flex; gap: 8px; font: 13px var(--ei-font-read); }
-.output { padding: 14px 16px; font-size: 16.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 72px; max-height: 360px; overflow: auto; }
+/* O quadro mostra o texto inteiro; quem rola, se preciso, é o painel. */
+.output { padding: 14px 16px; font-size: 16.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 72px; flex-shrink: 0; }
+.scroll > * { flex-shrink: 0; }
+.panel.wide { width: min(640px, calc(100vw - 24px)); }
+.panel.wider { width: min(820px, calc(100vw - 24px)); }
 .output.analysis { line-height: 1.6; }
 .output del, .legend del { background: var(--ei-del-bg); color: var(--ei-del-ink); text-decoration: line-through; text-decoration-thickness: 1px; border-radius: 3px; padding: 0 1px; }
 .output ins, .legend ins { background: var(--ei-ins-bg); color: var(--ei-ins-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 3px; padding: 0 1px; }

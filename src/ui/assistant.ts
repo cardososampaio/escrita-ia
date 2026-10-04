@@ -406,6 +406,18 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     resultWarningText.textContent = warningMessage ?? '';
   };
 
+  /** Alarga o painel para textos longos e o mantém dentro da tela. */
+  const fitPanel = (): void => {
+    const length = Math.max(session?.text.length ?? 0, finalText.length);
+    panel.classList.toggle('wide', length > 450 && length <= 1400);
+    panel.classList.toggle('wider', length > 1400);
+    view.requestAnimationFrame(() => {
+      const rect = panel.getBoundingClientRect();
+      if (rect.right > view.innerWidth - 8) panel.style.left = `${Math.max(8, view.innerWidth - rect.width - 8)}px`;
+      if (rect.bottom > view.innerHeight - 8) panel.style.top = `${Math.max(8, view.innerHeight - rect.height - 8)}px`;
+    });
+  };
+
   const showView = (target: 'home' | 'result'): void => {
     home.hidden = target !== 'home';
     result.hidden = target !== 'result';
@@ -456,6 +468,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
     resultTitle.textContent = title;
     updateMeta();
     showView('result');
+    fitPanel();
     renderOutput();
     startedAt = performance.now();
     waitLabel = 'Conectando ao provedor';
@@ -490,6 +503,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
         updateMeta();
         updateStyleWarning();
         renderOutput();
+        fitPanel();
         if (!finalText.trim()) setStatus(status, 'O provedor retornou uma resposta vazia.', true);
         else if (outputMode === 'analysis') setStatus(status, `Pronto em ${took} s.`);
         else if (!extracted.structured) setStatus(status, `Pronto em ${took} s, mas o modelo não usou o formato esperado. Confira se não há comentários misturados ao texto.`, true);
