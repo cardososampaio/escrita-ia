@@ -87,9 +87,19 @@ export function normalizeTags(text: string): string {
     `<${slash}${/^revis/i.test(name) ? 'revisao' : 'resposta'}>`);
 }
 
-/** Remove qualquer marca residual (revisao/resposta/think) do texto final. */
-export function stripResidualTags(text: string): string {
-  return normalizeTags(text).replace(/<\/?(revisao|resposta|think)>/gi, '').trim();
+/** Marcas que a extensão usa no prompt ou pede na saída; nenhuma pode chegar ao documento. */
+const PROMPT_TAGS = /<\s*\/?\s*(revisao|resposta|think|trecho|contexto|versao_anterior|vers[aã]o anterior)\s*>/gi;
+
+/**
+ * Remove qualquer marca residual (saída, raciocínio ou delimitadores do prompt como <trecho>) do
+ * texto final. Marcas que já estavam no original do usuário são preservadas.
+ */
+export function stripResidualTags(text: string, original = ''): string {
+  const kept = new Set((original.match(PROMPT_TAGS) ?? []).map((tag) => tag.toLowerCase()));
+  return normalizeTags(text)
+    .replace(PROMPT_TAGS, (tag) => (kept.has(tag.toLowerCase()) ? tag : ''))
+    .replace(/[ \t]+\n/g, '\n')
+    .trim();
 }
 
 /**

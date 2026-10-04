@@ -56,3 +56,20 @@ describe('revision output', () => {
   });
 });
 
+
+describe('marcas do prompt nunca chegam ao documento', () => {
+  it.each([
+    ['<revisao>Texto corrigido.</trecho></revisao>', 'Texto corrigido.'],
+    ['<revisao><trecho>\nTexto corrigido.\n</trecho></revisao>', 'Texto corrigido.'],
+    ['<trecho>Texto corrigido.</trecho>', 'Texto corrigido.'],
+    ['<revisao>Texto </contexto>corrigido.</versao_anterior></revisao>', 'Texto corrigido.'],
+    ['<resposta>Análise.</ trecho ></resposta>', 'Análise.']
+  ])('%s', (raw, expected) => {
+    const tag = raw.includes('<resposta>') ? 'resposta' : 'revisao';
+    expect(stripResidualTags(extractTagged(raw, tag).text, 'Texto original.')).toBe(expected);
+  });
+
+  it('preserva marcas que já estavam no original', () => {
+    expect(stripResidualTags('Use <trecho> no XML.', 'Use <trecho> no XML')).toBe('Use <trecho> no XML.');
+  });
+});

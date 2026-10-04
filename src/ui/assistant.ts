@@ -499,7 +499,7 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
         cancelGeneration = null;
         completed = true;
         const extracted = extractTagged(text || rawOutput, tag);
-        const cleaned = stripResidualTags(removeIntroducedDashes(session?.text ?? '', extracted.text));
+        const cleaned = stripResidualTags(removeIntroducedDashes(session?.text ?? '', extracted.text), session?.text ?? '');
         finalText = outputMode === 'revision' && session ? matchEdgeWhitespace(session.text, cleaned) : cleaned;
         updateMeta();
         updateStyleWarning();
