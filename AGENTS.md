@@ -99,7 +99,8 @@ scripts/                     build, build de teste, e2e, verificação do pacote
 2. **TDD:** teste que falha, depois implementação mínima, depois teste passando. Bug corrigido sempre ganha teste de regressão.
 3. Testes nunca chamam provedores reais nem APIs do Google. Usar o provider `fake` e fetchers injetados.
 4. Commits pequenos e coerentes (um assunto por commit). Mensagens no formato `tipo: descrição` (`feat`, `fix`, `chore`, `docs`, `test`, `perf`). Não misturar provider, UI e Docs no mesmo commit.
-5. Antes de declarar pronto: rodar `npm run verify` (e `npm run test:e2e` se tocou em UI ou adapters) e relatar a saída real. Se algo falhar, dizer que falhou.
+5. **Sempre rodar `npm run build` ao final de qualquer mudança** (o usuário carrega `dist/` direto no Chrome; basta recarregar a extensão).
+6. Antes de declarar pronto: rodar `npm run verify` (e `npm run test:e2e` se tocou em UI ou adapters) e relatar a saída real. Se algo falhar, dizer que falhou.
 6. Decisão estrutural nova vira ADR curto em `docs/adr/NNNN-titulo.md` (contexto, opções, decisão, consequências, evidência).
 7. Escopo: não iniciar trabalho em painel, PDF, YouTube, companion local ou login ChatGPT antes do fim da Fase 6 do `opus55.md` sem pedido explícito do usuário.
 
