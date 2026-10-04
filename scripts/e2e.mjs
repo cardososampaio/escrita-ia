@@ -77,13 +77,13 @@ try {
   await dialog.waitFor();
   await dialog.getByText('Demonstração').first().waitFor();
   await dialog.getByRole('button', { name: 'Corrigir gramática' }).click();
-  await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO — SEM IA]'));
+  await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO SEM IA]'));
   await page.waitForFunction(() => !document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.disabled);
   const outputText = await page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent ?? '');
   assert(!outputText.includes('<revisao>'), `As marcas de saída vazaram para a interface: ${outputText}`);
   await dialog.getByRole('button', { name: 'Substituir no documento' }).click();
   const applied = await page.locator('#draft').inputValue();
-  assert.equal(applied, 'A [[DEMONSTRAÇÃO — SEM IA]\noriginal] Z', `Substituição inesperada: ${JSON.stringify(applied)}`);
+  assert.equal(applied, 'A [[DEMONSTRAÇÃO SEM IA]\noriginal] Z', `Substituição inesperada: ${JSON.stringify(applied)}`);
   await page.locator('#draft').press('Control+z');
   assert.equal(await page.locator('#draft').inputValue(), 'A [original] Z', 'Ctrl+Z não restaurou o textarea.');
   pass('textarea-generate-apply-undo');
@@ -95,7 +95,7 @@ try {
   assert.match(await shadowStatus(), /Pronto em \d+,\d s/, 'O painel não informou o tempo da resposta.');
   await dialog.getByRole('button', { name: 'Colar abaixo' }).click();
   const below = await page.locator('#draft').inputValue();
-  assert.equal(below, 'A [original\n[DEMONSTRAÇÃO — SEM IA]\noriginal\n] Z', `Colar abaixo inesperado: ${JSON.stringify(below)}`);
+  assert.equal(below, 'A [original\n[DEMONSTRAÇÃO SEM IA]\noriginal\n] Z', `Colar abaixo inesperado: ${JSON.stringify(below)}`);
   await page.locator('#draft').press('Control+z');
   assert.equal(await page.locator('#draft').inputValue(), 'A [original] Z', 'Ctrl+Z não desfez o Colar abaixo.');
   pass('textarea-paste-below-undo');
@@ -116,7 +116,7 @@ try {
   await page.getByRole('button', { name: 'Revisar com IA' }).click();
   await dialog.getByRole('textbox', { name: 'Instrução livre' }).fill('Deixe mais direto');
   await dialog.getByRole('button', { name: 'Enviar' }).click();
-  await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO — SEM IA]'));
+  await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO SEM IA]'));
   await dialog.getByRole('button', { name: 'Fechar' }).click();
   pass('custom-instruction-generates');
 
@@ -147,7 +147,7 @@ try {
   await dialog.getByRole('button', { name: 'Substituir no documento' }).click();
   await page.getByText('Aplicado no Google Docs').waitFor({ timeout: 5_000 });
   const docsText = await page.evaluate(() => window.__fakeDocs.text());
-  assert(docsText.startsWith('A [DEMONSTRAÇÃO — SEM IA]\ncomparação com a cúpula'), `Texto do Docs inesperado: ${JSON.stringify(docsText)}`);
+  assert(docsText.startsWith('A [DEMONSTRAÇÃO SEM IA]\ncomparação com a cúpula'), `Texto do Docs inesperado: ${JSON.stringify(docsText)}`);
   const pasted = await page.evaluate(() => window.__fakeDocs.state.pastes.at(-1));
   assert(pasted.html.includes('<br>') && pasted.plain.endsWith(' '), `Colagem sem HTML/espaços: ${JSON.stringify(pasted)}`);
   await page.keyboard.press('Control+z');
@@ -203,7 +203,7 @@ try {
   await page.getByRole('button', { name: 'Revisar com IA' }).click();
   await dialog.getByRole('tab', { name: /Analisar/ }).click();
   await dialog.getByRole('button', { name: 'Resumo em uma frase' }).click();
-  await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO — SEM IA]'));
+  await page.waitForFunction(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.output')?.textContent?.includes('[DEMONSTRAÇÃO SEM IA]'));
   assert.equal(await page.evaluate(() => document.querySelector('#academic-writing-assistant-root')?.shadowRoot?.querySelector('.apply')?.hidden), true, 'Comando de análise não pode oferecer Substituir.');
   await page.keyboard.press('Escape');
   pass('custom-commands-in-panel');

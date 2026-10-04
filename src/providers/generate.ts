@@ -198,7 +198,7 @@ export async function generateText(config: ProviderConfig, messages: ChatMessage
     const userText = messages.filter((message) => message.role === 'user').map((message) => message.content).join('\n');
     const delimited = userText.match(/<trecho>\n([\s\S]*?)\n<\/trecho>/);
     const sourceText = delimited ? delimited[1]! : userText;
-    const demoText = `[DEMONSTRAÇÃO — SEM IA]\n${sourceText}`;
+    const demoText = `[DEMONSTRAÇÃO SEM IA]\n${sourceText}`;
     const demo = allText.includes('<revisao>') ? `<revisao>${demoText}</revisao>` : allText.includes('<resposta>') ? `<resposta>${demoText}</resposta>` : demoText;
     options.onToken?.(demo);
     return demo;

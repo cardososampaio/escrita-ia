@@ -10,7 +10,7 @@ describe('fake provider', () => {
       { fetcher }
     );
 
-    expect(result).toContain('[DEMONSTRAÇÃO — SEM IA]');
+    expect(result).toContain('[DEMONSTRAÇÃO SEM IA]');
     expect(result).toContain('Texto selecionado: exemplo');
     expect(fetcher).not.toHaveBeenCalled();
   });
