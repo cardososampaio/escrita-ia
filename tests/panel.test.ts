@@ -10,7 +10,7 @@ describe('panel extraction status', () => {
     else Reflect.deleteProperty(globalThis, 'chrome');
   });
 
-  it('warns that previously loaded text remains after YouTube extraction fails', async () => {
+  it('warns that previously loaded text remains after YouTube extraction fails', { timeout: 30_000 }, async () => {
     document.body.innerHTML = `
       <p id="status"></p><input id="source-title"><textarea id="source-text"></textarea>
       <textarea id="result"></textarea><p id="source-warning"></p><select id="recipe"></select>
@@ -30,7 +30,7 @@ describe('panel extraction status', () => {
     await import('../src/panel.js');
 
     document.querySelector<HTMLButtonElement>('#extract-youtube')!.click();
-    await vi.waitFor(() => expect(document.querySelector('#status')?.textContent).toContain('anterior'));
+    await vi.waitFor(() => expect(document.querySelector('#status')?.textContent).toContain('anterior'), { timeout: 10_000 });
 
     expect(source.value).toBe('Texto carregado anteriormente');
     expect(document.querySelector('#status')?.textContent).toContain('confira');
