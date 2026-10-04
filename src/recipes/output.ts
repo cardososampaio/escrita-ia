@@ -15,7 +15,7 @@ export function stripThinking(raw: string): string {
  * sem raciocínio, com `structured: false`, para que a UI avise em vez de adivinhar.
  */
 export function extractTagged(raw: string, tag: OutputTag): { text: string; structured: boolean } {
-  const clean = stripThinking(raw);
+  const clean = normalizeTags(stripThinking(raw));
   const lower = clean.toLowerCase();
   const end = lower.lastIndexOf(`</${tag}>`);
   const start = end >= 0 ? lower.lastIndexOf(`<${tag}>`, end) : -1;
@@ -32,7 +32,7 @@ export function extractRevisedText(raw: string): { text: string; structured: boo
  * antes (raciocínio, preâmbulos) fica invisível; uma marca parcial no fim também é ocultada.
  */
 export function visibleWhileStreaming(raw: string, tag: OutputTag): string {
-  const clean = stripThinking(raw);
+  const clean = normalizeTags(stripThinking(raw));
   if (/<think>/i.test(clean)) return '';
   const lower = clean.toLowerCase();
   const opening = lower.lastIndexOf(`<${tag}>`);
@@ -76,4 +76,32 @@ export function composeInsertBelow(original: string, revised: string): string {
 /** Contagem de palavras para os metadados do painel. */
 export function countWords(text: string): number {
   return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+}
+
+/**
+ * Corrige marcas escritas com erro pelo modelo (ex.: </trevisao>, < revisão >, </resposta >) para que
+ * nenhuma variação chegue ao documento.
+ */
+export function normalizeTags(text: string): string {
+  return text.replace(/<\s*(\/?)\s*[a-z]{0,3}(revis[aã]o|respos?ta)[a-z]{0,2}\s*>/gi, (_match, slash: string, name: string) =>
+    `<${slash}${/^revis/i.test(name) ? 'revisao' : 'resposta'}>`);
+}
+
+/** Remove qualquer marca residual (revisao/resposta/think) do texto final. */
+export function stripResidualTags(text: string): string {
+  return normalizeTags(text).replace(/<\/?(revisao|resposta|think)>/gi, '').trim();
+}
+
+/**
+ * Se o original não tem travessões, troca os que o modelo introduziu por vírgulas
+ * ("—mulheres e homens—" → ", mulheres e homens,"), sem tocar em hífens.
+ */
+export function removeIntroducedDashes(original: string, text: string): string {
+  if (/[—–]/.test(original) || !/[—–]/.test(text)) return text;
+  return text
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/,\s*,/g, ',')
+    .replace(/,\s*([.;:!?])/g, '$1')
+    .replace(/(^|\n),\s*/g, '$1')
+    .replace(/,\s*$/g, '');
 }

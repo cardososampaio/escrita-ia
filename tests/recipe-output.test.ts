@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeInsertBelow, extractRevisedText, matchEdgeWhitespace, stripRevisionTags } from '../src/recipes/output.js';
+import { composeInsertBelow, extractRevisedText, extractTagged, matchEdgeWhitespace, removeIntroducedDashes, stripResidualTags, stripRevisionTags } from '../src/recipes/output.js';
 
 describe('revision output', () => {
   it('extracts only the tagged revision and drops model preambles', () => {
@@ -40,6 +40,19 @@ describe('revision output', () => {
       .toEqual({ text: 'Final.', structured: true });
     expect(stripRevisionTags('<think>pensando em <revisao>')).toBe('');
     expect(stripRevisionTags('<think>a</think><revisao>Parcial')).toBe('Parcial');
+  });
+
+  it('aceita marcas com erro de digitação e nunca deixa marca no texto', () => {
+    expect(extractTagged('<revisao>Texto revisado.</trevisao>', 'revisao')).toEqual({ text: 'Texto revisado.', structured: true });
+    expect(extractTagged('< revisão >Outro.</ revisao >', 'revisao').text).toBe('Outro.');
+    expect(stripResidualTags('Texto final.</trevisao>')).toBe('Texto final.');
+  });
+
+  it('troca travessões introduzidos por vírgulas, mas mantém os do original e os hífens', () => {
+    expect(removeIntroducedDashes('cientistas, mulheres e homens, estudam', 'Political scientists—women and men—study elections.'))
+      .toBe('Political scientists, women and men, study elections.');
+    expect(removeIntroducedDashes('Texto — com travessão', 'Texto — com travessão')).toBe('Texto — com travessão');
+    expect(removeIntroducedDashes('auto-organização', 'Uma auto-organização eficaz – em geral.')).toBe('Uma auto-organização eficaz, em geral.');
   });
 });
 

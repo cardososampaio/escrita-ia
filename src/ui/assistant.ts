@@ -1,7 +1,7 @@
 import { diffWords } from 'diff';
 import type { CustomPrompt } from '../core/custom-prompts.js';
 import { getRecipe, listMenuRecipes, type RecipeId, type RecipeInput } from '../recipes/catalog.js';
-import { composeInsertBelow, countWords, extractTagged, matchEdgeWhitespace, visibleWhileStreaming } from '../recipes/output.js';
+import { composeInsertBelow, countWords, extractTagged, matchEdgeWhitespace, removeIntroducedDashes, stripResidualTags, visibleWhileStreaming } from '../recipes/output.js';
 import { copyText } from './clipboard.js';
 import { fetchCustomPrompts, fetchProviderSummary, startGeneration } from './generation.js';
 import { icon, type IconName } from './icons.js';
@@ -499,7 +499,8 @@ export function openAssistant(options: AssistantOptions): AssistantHandle {
         cancelGeneration = null;
         completed = true;
         const extracted = extractTagged(text || rawOutput, tag);
-        finalText = outputMode === 'revision' && session ? matchEdgeWhitespace(session.text, extracted.text) : extracted.text;
+        const cleaned = stripResidualTags(removeIntroducedDashes(session?.text ?? '', extracted.text));
+        finalText = outputMode === 'revision' && session ? matchEdgeWhitespace(session.text, cleaned) : cleaned;
         updateMeta();
         updateStyleWarning();
         renderOutput();
