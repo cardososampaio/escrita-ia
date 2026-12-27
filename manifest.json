@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Escrita Acadêmica",
+  "name": "Escrita Acadêmica com IA",
   "short_name": "Escrita IA",
-  "version": "0.3.0",
-  "description": "Revise trechos com a IA que você escolher (sua chave) e cole o resultado no Google Docs ou em qualquer editor, com revisão antes de aplicar.",
+  "version": "0.4.0",
+  "description": "Revise textos acadêmicos no Google Docs e em outros editores com a IA que você escolher. Nada muda sem a sua confirmação.",
   "minimum_chrome_version": "125",
   "permissions": [
     "activeTab",
@@ -55,7 +55,7 @@
     "128": "icons/escrita-ia-logo-128.png"
   },
   "action": {
-    "default_title": "Escrita Acadêmica",
+    "default_title": "Escrita Acadêmica com IA",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/escrita-ia-logo-16.png",

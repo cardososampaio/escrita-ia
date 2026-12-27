@@ -288,9 +288,9 @@ async function refreshDocsStatus(): Promise<void> {
   const stored = await chrome.storage.local.get({ docsApiMode: false });
   docsApiMode.checked = Boolean(stored.docsApiMode);
   if (!oauth?.client_id || !oauth.scopes?.includes(DOCS_SCOPE)) {
-    docsApiMode.disabled = true;
-    docsConnectButton.disabled = true;
-    docsStatus.textContent = 'Indisponível nesta build (sem OAuth Client ID). O modo padrão funciona sem isso.';
+    // Sem OAuth do Google nesta build (caso da build da loja): a seção nem aparece.
+    const section = docsConnectButton.closest('section');
+    if (section) section.hidden = true;
     return;
   }
   const hasIdentity = await chrome.permissions.contains({ permissions: ['identity'], origins: ['https://docs.googleapis.com/*'] });

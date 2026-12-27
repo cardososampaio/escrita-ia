@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'manifest.json'), 'utf8')) as {
+  name: string;
+  description: string;
   permissions: string[];
   optional_permissions?: string[];
   host_permissions?: string[];
@@ -30,5 +32,10 @@ describe('extension manifest permission boundary', () => {
 
   it('declares the keyboard shortcut for the assistant', () => {
     expect(manifest.commands).toHaveProperty('open-assistant');
+  });
+
+  it('fits the Chrome Web Store limits, which reject the upload when exceeded', () => {
+    expect(manifest.name.length).toBeLessThanOrEqual(75);
+    expect(manifest.description.length).toBeLessThanOrEqual(132);
   });
 });
