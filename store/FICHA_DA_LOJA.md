@@ -6,7 +6,7 @@ Textos para copiar no painel de desenvolvedor. O pacote enviado é `store/build/
 
 **Nome e resumo:** vêm do pacote e não são editáveis no painel.
 
-**Descrição detalhada**
+**Descrição detalhada** (não listar nomes de provedores: a loja trata a enumeração de marcas como spam de palavras-chave e rejeita o envio)
 
 ```text
 Revise trechos de artigos, teses e projetos sem sair do Google Docs, com a IA que você escolher. Nada muda no documento sem a sua confirmação.
@@ -33,7 +33,7 @@ AÇÕES DE ANÁLISE (não alteram o texto)
 Você também pode salvar os seus próprios comandos e usar o espaço de leitura para resumir e fazer perguntas sobre a página aberta, um PDF ou a transcrição de um vídeo.
 
 VOCÊ ESCOLHE A IA
-Use a sua chave de API de provedores como OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral ou DeepSeek, ou um modelo no seu próprio computador com Ollama ou LM Studio. Há também um modo de demonstração, sem IA e sem rede. A extensão é gratuita, mas o provedor pode cobrar pelo uso da sua conta.
+Use a chave de API do provedor de sua preferência ou um modelo de IA instalado no seu próprio computador. A lista de opções aparece nas configurações. Há também um modo de demonstração, sem IA e sem rede. A extensão é gratuita, mas o provedor pode cobrar pelo uso da sua conta.
 
 PRIVACIDADE
 A extensão não tem servidor. O texto só é enviado quando você aciona uma ação, direto do seu navegador para o provedor escolhido. O desenvolvedor não recebe nenhum dado seu.
