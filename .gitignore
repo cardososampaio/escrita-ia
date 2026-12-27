@@ -9,3 +9,5 @@ test-results/
 *.local
 .DS_Store
 experiments/google-docs-spike/out/
+store/build/
+dist.zip
