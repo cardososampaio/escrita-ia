@@ -15,7 +15,7 @@ O comando gera a pasta `dist/`.
 
 1. Abra `chrome://extensions`.
 2. Ative **Modo do desenvolvedor** (canto superior direito).
-3. Clique em **Carregar sem compactação** e selecione `C:\Users\cardo\Desktop\extensao_escrita\dist`.
+3. Clique em **Carregar sem compactação** e selecione a pasta `dist` do projeto.
 4. Fixe o ícone ✦ na barra (ícone de quebra-cabeça → alfinete).
 
 Depois de um novo `npm run build`, clique em **↻ Recarregar** no cartão da extensão em `chrome://extensions` e recarregue as abas abertas.

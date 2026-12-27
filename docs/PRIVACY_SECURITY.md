@@ -6,7 +6,7 @@
   - o trecho selecionado;
   - a ação escolhida (ou sua instrução livre);
   - até cerca de 500 caracteres de contexto ao redor, em editores comuns (no Google Docs só o trecho é enviado);
-  - título e URL da página.
+  - o título do documento ou da página, só nas ações de análise. O endereço (URL) da página não é enviado.
 - A extensão não tem servidor próprio, não coleta telemetria e não grava o texto do usuário em armazenamento persistente.
 - Retenção e uso dos dados dependem do provedor escolhido. Não envie material confidencial, sob embargo ou identificável sem autorização e sem conferir os termos do provedor. Para processamento local, use Ollama ou LM Studio.
 - **Testar conexão** e **Listar modelos** fazem só um `GET` à lista de modelos, sem texto seu.
@@ -22,7 +22,7 @@
 ## ChatGPT (sua assinatura)
 
 - Login oficial “Sign in with ChatGPT” (OAuth + PKCE). O trecho e a ação vão para `api.openai.com` e consomem o seu plano. Nenhuma conversa do ChatGPT é lida.
-- Tokens (access, refresh, ID) ficam **só em `chrome.storage.session`** (memória, apagada ao fechar o navegador), por exigência da OpenAI. Em `storage.local` ficam apenas o identificador da instalação, o `client_id` emitido e o e-mail.
+- Tokens (access, refresh, ID) ficam **só em `chrome.storage.session`** (memória, apagada ao fechar o navegador), por exigência da OpenAI. Em `storage.local` ficam apenas o identificador da instalação, o `client_id` emitido, o identificador, o nome e o e-mail da conta.
 - Origens pedidas em tempo de execução ao clicar em “Continuar com ChatGPT”: `auth.openai.com`, `api.openai.com` e `127.0.0.1`. Esta última serve para ler a URL de retorno do login na aba; nenhuma porta é aberta.
 - “Desconectar” revoga o refresh token na OpenAI. Detalhes em `docs/CHATGPT_PLAN_SETUP.md`.
 

@@ -1,0 +1,11 @@
+body { margin: 0; background: #F8F5EF; color: #1E1C19; font: 17px/1.6 'Segoe UI', system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; }
+h1, h2 { font-family: Georgia, serif; line-height: 1.25; }
+h1 { font-size: 34px; }
+h2 { margin-top: 36px; font-size: 23px; }
+a { color: #2D4A7C; }
+.muted { color: #5d564d; font-size: 15px; }
+.box { padding: 14px 18px; background: #fff; border: 1px solid #e0d9cc; border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; background: #fff; font-size: 15px; }
+th, td { padding: 9px 11px; border: 1px solid #e0d9cc; text-align: left; vertical-align: top; }
+@media (max-width: 560px) { table, tbody, tr, th, td { display: block; } tr + tr { margin-top: 10px; } tr:first-child { display: none; } }

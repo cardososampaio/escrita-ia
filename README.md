@@ -1,4 +1,4 @@
-# ✦ Escrita Acadêmica: extensão Chromium
+# ✦ Escrita Acadêmica com IA: extensão para Chrome
 
 Revise trechos com **a IA que você escolher, usando a sua própria chave de API**, e cole o resultado de volta: no **Google Docs** ou em qualquer editor da web. O fluxo é o de ferramentas como MaxAI ou TextCortex:
 
@@ -10,7 +10,7 @@ Nada é alterado sem o seu clique. A extensão não tem servidor: o texto vai do
 
 - **Google Docs (modo nativo, sem configuração extra):** lê a seleção e cola a revisão pelo próprio editor. O Docs registra a mudança no histórico, então Ctrl+Z desfaz em um passo. A área de transferência não é usada. Validado num Google Doc real em 2026-10-03 (veja [GOOGLE_DOCS_STRATEGY_REPORT.md](GOOGLE_DOCS_STRATEGY_REPORT.md)).
 - **Editores comuns** (`textarea`, `input`, `contenteditable`): substituição com undo nativo. Em páginas que não são editores, a revisão pode ser copiada.
-- **ChatGPT (sua assinatura) · prévia:** use os modelos da OpenAI com o seu plano Plus/Pro, sem chave de API, pelo fluxo oficial “Sign in with ChatGPT” para apps open source ([docs/CHATGPT_PLAN_SETUP.md](docs/CHATGPT_PLAN_SETUP.md)). Login completo com conta real ainda não validado.
+- **ChatGPT (sua assinatura) · prévia:** use os modelos da OpenAI com o seu plano Plus/Pro, sem chave de API, pelo fluxo oficial “Sign in with ChatGPT” para apps open source ([docs/CHATGPT_PLAN_SETUP.md](docs/CHATGPT_PLAN_SETUP.md)). Login e revisão confirmados em uso real; a renovação automática e a desconexão ainda seguem no roteiro manual.
 - **Provedores (BYOK):** o Ollama local funciona sem configuração extra (validado com `LiquidAI/lfm2.5-350m` e `gemma4:e4b`). Também Ollama Cloud (ollama.com, com chave), OpenAI, Anthropic (API nativa), Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, Ollama e LM Studio (locais), qualquer endpoint compatível com OpenAI, e um modo de demonstração sem IA. O botão "Listar modelos" consulta o provedor sem enviar nenhum texto seu.
 - **Ações:**
   - *Revisar* (substituem o trecho): corrigir gramática, melhorar clareza, tornar mais conciso, revisão leve preservando a voz, mais formal, traduzir para inglês acadêmico, instrução livre.
@@ -86,4 +86,4 @@ Planos e decisões: [opus55.md](opus55.md) (plano vigente), [GOOGLE_DOCS_STRATEG
 
 ## Licença
 
-MIT. A titularidade/copyright deve ser confirmada antes de uma publicação pública.
+MIT. Veja [LICENSE](LICENSE).
